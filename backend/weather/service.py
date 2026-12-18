@@ -40,6 +40,9 @@ def parse_forecast(raw, village, retrieved_at):
         rows.append(row)
     return {
         "village_id": village["id"],
+        "village_name": village["name"],
+        "latitude": village["latitude"],
+        "longitude": village["longitude"],
         "provider": "open-meteo",
         "data_type": "forecast",
         "retrieved_at": retrieved_at.isoformat(),
@@ -62,7 +65,8 @@ def simulated(village, now):
                      "relative_humidity_2m": 75.0, "wind_speed_10m": 5.0,
                      "cloud_cover": 15.0, "dew_point_2m": round(temperature - 3, 1)})
     dates = sorted({r["time"][:10] for r in rows})
-    return {"village_id": village["id"], "provider": "frostguard-demo",
+    return {"village_id": village["id"], "village_name": village["name"],
+            "latitude": village["latitude"], "longitude": village["longitude"], "provider": "frostguard-demo",
             "data_type": "simulated", "retrieved_at": now.isoformat(),
             "timezone": "Asia/Kolkata", "forecast_start": rows[0]["time"],
             "forecast_end": rows[-1]["time"],

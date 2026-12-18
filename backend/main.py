@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from backend.config import CONFIG, VILLAGES
 from backend.weather.archive import fetch_and_store
-from backend.api.weather_models import Weather
+from backend.api.weather_models import Weather, WeatherBatch
 from backend.storage.repository import store
 from backend.api.models import (FarmerCreate, Farmer, AssessmentCreate, Assessment,
     Alert, VoiceRequest, VoiceResponse, SmsRequest, SmsResponse, FeedbackCreate, Feedback)
@@ -45,6 +45,24 @@ def config():
 @app.get("/api/villages")
 def villages():
     return list(VILLAGES.values())
+
+
+@app.get("/api/weather", response_model=WeatherBatch)
+def all_weather():
+    results = []
+    failures = []
+    for village_id, village in VILLAGES.items():
+        try:
+            result = fetch_and_store(village_id)
+        except Exception:
+            failures.append({"village_id": village_id, "village_name": village["name"],
+                             "reason": "Weather request or storage failed"})
+            continue
+        results.append(result)
+        if result["data_type"] == "simulated":
+            failures.append({"village_id": village_id, "village_name": village["name"],
+                             "reason": result["fallback_reason"] or "Live forecast unavailable"})
+    return {"weather": results, "failures": failures}
 
 
 @app.get("/api/weather/{village_id}", response_model=Weather)

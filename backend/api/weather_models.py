@@ -18,6 +18,9 @@ class Day(BaseModel):
 
 class Weather(BaseModel):
     village_id: str
+    village_name: str
+    latitude: float
+    longitude: float
     provider: Literal["open-meteo", "frostguard-demo"]
     data_type: Literal["forecast", "simulated"]
     retrieved_at: str
@@ -27,3 +30,14 @@ class Weather(BaseModel):
     daily: list[Day]
     hourly: list[Hour]
     fallback_reason: str | None
+
+
+class WeatherFailure(BaseModel):
+    village_id: str
+    village_name: str
+    reason: str
+
+
+class WeatherBatch(BaseModel):
+    weather: list[Weather]
+    failures: list[WeatherFailure]
