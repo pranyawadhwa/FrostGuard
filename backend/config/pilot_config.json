@@ -1,0 +1,40 @@
+{
+  "district": "Bathinda",
+  "state": "Punjab",
+  "location_note": "Representative village points, not surveyed boundaries",
+  "crops": [
+    "Wheat",
+    "Mustard",
+    "Potato"
+  ],
+  "languages": {
+    "primary": "en",
+    "alternatives": [
+      "hi",
+      "pa"
+    ]
+  },
+  "villages": [
+    {
+      "id": "035749",
+      "name": "Goniana Kalan",
+      "latitude": 30.3419,
+      "longitude": 74.9487,
+      "census_code": "035749"
+    },
+    {
+      "id": "035740",
+      "name": "Gill Patti",
+      "latitude": 30.27535,
+      "longitude": 74.94087,
+      "census_code": "035740"
+    },
+    {
+      "id": "035734",
+      "name": "Bhucho Kalan",
+      "latitude": 30.2376,
+      "longitude": 75.0816,
+      "census_code": "035734"
+    }
+  ]
+}
