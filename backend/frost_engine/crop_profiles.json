@@ -1,0 +1,54 @@
+{
+  "disclaimer": "Illustrative prototype assumptions for a student pilot. These adjustments are not scientifically established crop-vulnerability measurements. An agricultural expert must validate them before any real farm decision.",
+  "how_to_read": "Personalized score = village score + crop adjustment + growth-stage adjustment. The result is kept inside 0 to 100. Positive numbers raise the prototype score. Negative numbers lower it. Zero means this prototype does not shift the village score.",
+  "stages": [
+    {
+      "id": "establishment",
+      "meaning": "Just after sowing or planting, while the crop is getting established. This is a label the caller supplies. The engine cannot detect the real stage in the field."
+    },
+    {
+      "id": "vegetative",
+      "meaning": "The crop is growing leaves and stems. Caller-supplied prototype label only."
+    },
+    {
+      "id": "sensitive_growth",
+      "meaning": "A stand-in for the part of the season this prototype treats as more vulnerable, such as flowering in wheat or mustard, or tuber bulking in potato. It is not a diagnosis."
+    },
+    {
+      "id": "maturity",
+      "meaning": "The crop is nearing maturity. Caller-supplied prototype label only. This engine does not recommend harvesting."
+    }
+  ],
+  "crops": {
+    "Wheat": {
+      "vulnerability_adjustment": 0,
+      "why": "Wheat is the reference crop in this prototype, so its crop adjustment is 0. That is a modeling choice, not a finding that wheat has no frost vulnerability.",
+      "stages": {
+        "establishment": 4,
+        "vegetative": 0,
+        "sensitive_growth": 8,
+        "maturity": -4
+      }
+    },
+    "Mustard": {
+      "vulnerability_adjustment": 6,
+      "why": "This prototype adds 6 points for mustard so the pilot can show a crop difference. The number is assumed for illustration. It is not a measured vulnerability.",
+      "stages": {
+        "establishment": 4,
+        "vegetative": 2,
+        "sensitive_growth": 10,
+        "maturity": -2
+      }
+    },
+    "Potato": {
+      "vulnerability_adjustment": 10,
+      "why": "This prototype adds 10 points for potato so it ranks as the most sensitive of the three crops in demos. The number is assumed for illustration. It is not a measured vulnerability.",
+      "stages": {
+        "establishment": 6,
+        "vegetative": 4,
+        "sensitive_growth": 12,
+        "maturity": 0
+      }
+    }
+  }
+}

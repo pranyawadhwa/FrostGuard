@@ -1,0 +1,63 @@
+{
+  "version": "1.0-prototype",
+  "disclaimer": "Illustrative prototype for the Bathinda pilot. These weights and cutoffs are teaching choices, not a scientifically validated frost-probability model. An agricultural expert must review any real decision.",
+  "how_to_read": "Each weather factor that has data becomes a number from 0 (no frost signal in this prototype) to 100 (strongest frost signal in this prototype). Multiply each number by its weight, add those products, then divide by the total weight of the factors that were actually present. Factors with no data are skipped, and the remaining weights are scaled so they still fill the whole score. Round the final value to the nearest whole number. A .5 rounds up. Crop and growth stage are not used here.",
+  "weights": {
+    "minimum_temperature": 40,
+    "cold_persistence": 15,
+    "humidity": 15,
+    "wind": 10,
+    "cloud_cover": 10,
+    "dew_point": 10
+  },
+  "weight_notes": {
+    "minimum_temperature": "Largest share, 40 of 100. How cold the coldest daily minimum is. If every daily minimum is missing, the coldest hourly temperature is used instead, and the result says so.",
+    "cold_persistence": "15 of 100. What share of the hourly temperatures are at or below 2°C. One brief cold hour scores lower than a long cold stretch. Skipped when no hourly temperature exists.",
+    "humidity": "15 of 100. Higher average humidity scores higher, because this prototype treats moist air as a stronger frost signal. Skipped when humidity is missing.",
+    "wind": "10 of 100. Calmer average wind scores higher. This prototype assumes still air favors overnight cooling. That is an assumption, not a measured law. Skipped when wind is missing.",
+    "cloud_cover": "10 of 100. Clearer average skies score higher. This prototype assumes clear skies favor overnight cooling. Skipped when cloud cover is missing.",
+    "dew_point": "10 of 100. A dew point at or below 0°C scores highest. If the air is much warmer than the dew point, the factor is reduced, because this prototype treats very dry air as less likely to leave frost. Skipped when dew point is missing."
+  },
+  "minimum_temperature": {
+    "full_risk_celsius": 0,
+    "no_risk_celsius": 8,
+    "note": "0°C or colder scores 100. 8°C or warmer scores 0. The line between them is straight. 4°C scores 50. These cutoffs are prototype choices."
+  },
+  "cold_persistence": {
+    "cold_hour_at_or_below_celsius": 2,
+    "note": "Component = 100 × (cold hours ÷ hours that have a temperature). A cold hour is at or below 2°C."
+  },
+  "humidity": {
+    "no_risk_percent": 40,
+    "full_risk_percent": 90,
+    "note": "Average humidity of 40% or below scores 0. 90% or above scores 100. The line between them is straight."
+  },
+  "wind": {
+    "full_risk_kmh": 5,
+    "no_risk_kmh": 20,
+    "note": "Average wind of 5 km/h or less scores 100. 20 km/h or more scores 0. The line between them is straight. Wind from Person 2 is already in km/h."
+  },
+  "cloud_cover": {
+    "full_risk_percent": 20,
+    "no_risk_percent": 80,
+    "note": "Average cloud cover of 20% or less scores 100. 80% or more scores 0. The line between them is straight."
+  },
+  "dew_point": {
+    "full_risk_celsius": 0,
+    "no_risk_celsius": 6,
+    "moist_depression_celsius": 2,
+    "dry_depression_celsius": 8,
+    "dry_multiplier": 0.5,
+    "note": "Lowest dew point: 0°C or below scores 100 before the dryness adjustment, and 6°C or above scores 0. Dew-point depression is air temperature minus dew point at the coldest hour that has both readings. Depression of 2°C or less keeps the full dew-point score (multiplier 1). Depression of 8°C or more halves it (multiplier 0.5). The multiplier falls in a straight line between those two. If dew point exists but no hour has both readings, the multiplier stays 1 and the result says the spread was unavailable."
+  },
+  "categories": [
+    {"name": "Low", "min": 0, "max": 39},
+    {"name": "Moderate", "min": 40, "max": 69},
+    {"name": "High", "min": 70, "max": 100}
+  ],
+  "simulated_notices": {
+    "en": "SIMULATED WEATHER: This score uses simulated demo data, not a live forecast. Do not use it for an operational frost decision.",
+    "hi": "सिमुलेटेड मौसम: यह स्कोर नकली डेमो डेटा पर बना है, लाइव पूर्वानुमान पर नहीं। इसे असली ठंड के फैसले के लिए इस्तेमाल न करें।",
+    "pa": "ਸਿਮੂਲੇਟਡ ਮੌਸਮ: ਇਹ ਸਕੋਰ ਨਕਲੀ ਡੈਮੋ ਡਾਟੇ ਉੱਤੇ ਬਣਿਆ ਹੈ, ਲਾਈਵ ਪੂਰਵ-ਅਨੁਮਾਨ ਉੱਤੇ ਨਹੀਂ। ਇਸ ਨੂੰ ਅਸਲ ਠੰਡ ਦੇ ਫ਼ੈਸਲੇ ਲਈ ਨਾ ਵਰਤੋ।"
+  }
+}

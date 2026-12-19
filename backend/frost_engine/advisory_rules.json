@@ -1,0 +1,97 @@
+{
+  "disclaimer": "Prototype guidance only. An agricultural expert must validate every message before it is used with farmers. These messages do not recommend irrigation, early harvest, chemicals, or other protective actions.",
+  "crop_names": {
+    "Wheat": {"en": "Wheat", "hi": "गेहूं", "pa": "ਕਣਕ"},
+    "Mustard": {"en": "Mustard", "hi": "सरसों", "pa": "ਸਰ੍ਹੋਂ"},
+    "Potato": {"en": "Potato", "hi": "आलू", "pa": "ਆਲੂ"}
+  },
+  "stage_labels": {
+    "establishment": {
+      "en": "early establishment",
+      "hi": "शुरुआती अवस्था",
+      "pa": "ਸ਼ੁਰੂਆਤੀ ਅਵਸਥਾ"
+    },
+    "vegetative": {
+      "en": "leafy growth",
+      "hi": "पत्तियों वाली बढ़त",
+      "pa": "ਪੱਤਿਆਂ ਵਾਲੀ ਅਵਸਥਾ"
+    },
+    "sensitive_growth": {
+      "en": "sensitive growth stage",
+      "hi": "संवेदनशील बढ़त अवस्था",
+      "pa": "ਸੰਵੇਦਨਸ਼ੀਲ ਵਾਧੇ ਦੀ ਅਵਸਥਾ"
+    },
+    "maturity": {
+      "en": "maturity",
+      "hi": "पकने की अवस्था",
+      "pa": "ਪੱਕਣ ਦੀ ਅਵਸਥਾ"
+    }
+  },
+  "risk_labels": {
+    "Low": {"en": "Low", "hi": "कम", "pa": "ਘੱਟ"},
+    "Moderate": {"en": "Moderate", "hi": "मध्यम", "pa": "ਦਰਮਿਆਨਾ"},
+    "High": {"en": "High", "hi": "अधिक", "pa": "ਉੱਚੀ"}
+  },
+  "templates": {
+    "Low": {
+      "en": "{crop} ({stage}): prototype frost category is {risk}. This is general information for this crop and stage. Keep watching the local forecast. This message does not tell you to irrigate, harvest early, spray chemicals, or use other protection. Ask an agricultural expert before any action.",
+      "hi": "{crop} ({stage}): इस प्रारूप में पाला श्रेणी {risk} है। यह इस फसल और अवस्था के लिए सामान्य जानकारी है। स्थानीय पूर्वानुमान देखते रहें। यह संदेश सिंचाई, जल्दी कटाई, दवा या अन्य सुरक्षा नहीं कहता। कुछ भी करने से पहले कृषि विशेषज्ञ से पूछें।",
+      "pa": "{crop} ({stage}): ਇਸ ਨਮੂਨੇ ਵਿੱਚ ਠੰਡ ਦੀ ਸ਼੍ਰੇਣੀ {risk} ਹੈ। ਇਹ ਇਸ ਫਸਲ ਅਤੇ ਅਵਸਥਾ ਲਈ ਆਮ ਜਾਣਕਾਰੀ ਹੈ। ਮੌਸਮ ਦਾ ਅੰਦਾਜ਼ਾ ਵੇਖਦੇ ਰਹੋ। ਇਹ ਸੁਨੇਹਾ ਸਿੰਚਾਈ, ਜਲਦੀ ਵਾਢੀ, ਦਵਾਈ ਜਾਂ ਹੋਰ ਸੁਰੱਖਿਆ ਨਹੀਂ ਕਹਿੰਦਾ। ਕੁਝ ਵੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਖੇਤੀਬਾੜੀ ਮਾਹਿਰ ਨੂੰ ਪੁੱਛੋ।"
+    },
+    "Moderate": {
+      "en": "{crop} ({stage}): prototype frost category is {risk}. The score sits in the middle band for this crop and stage. Check the forecast again and speak with an agricultural expert before doing anything. This message does not tell you to irrigate, harvest early, spray chemicals, or use other protection.",
+      "hi": "{crop} ({stage}): इस प्रारूप में पाला श्रेणी {risk} है। इस फसल और अवस्था के लिए स्कोर बीच की पट्टी में है। पूर्वानुमान फिर देखें और कुछ भी करने से पहले कृषि विशेषज्ञ से बात करें। यह संदेश सिंचाई, जल्दी कटाई, दवा या अन्य सुरक्षा नहीं कहता।",
+      "pa": "{crop} ({stage}): ਇਸ ਨਮੂਨੇ ਵਿੱਚ ਠੰਡ ਦੀ ਸ਼੍ਰੇਣੀ {risk} ਹੈ। ਇਸ ਫਸਲ ਅਤੇ ਅਵਸਥਾ ਲਈ ਸਕੋਰ ਵਿਚਕਾਰਲੀ ਪੱਟੀ ਵਿੱਚ ਹੈ। ਅੰਦਾਜ਼ਾ ਫੇਰ ਵੇਖੋ ਅਤੇ ਕੁਝ ਵੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਖੇਤੀਬਾੜੀ ਮਾਹਿਰ ਨਾਲ ਗੱਲ ਕਰੋ। ਇਹ ਸੁਨੇਹਾ ਸਿੰਚਾਈ, ਜਲਦੀ ਵਾਢੀ, ਦਵਾਈ ਜਾਂ ਹੋਰ ਸੁਰੱਖਿਆ ਨਹੀਂ ਕਹਿੰਦਾ।"
+    },
+    "High": {
+      "en": "{crop} ({stage}): prototype frost category is {risk}. Contact an agricultural expert or a local extension officer about this crop and stage. This message does not tell you to irrigate, harvest early, spray chemicals, or use other protection. This is not a confirmed frost warning.",
+      "hi": "{crop} ({stage}): इस प्रारूप में पाला श्रेणी {risk} है। इस फसल और अवस्था के बारे में कृषि विशेषज्ञ या स्थानीय विस्तार अधिकारी से संपर्क करें। यह संदेश सिंचाई, जल्दी कटाई, दवा या अन्य सुरक्षा नहीं कहता। यह पक्की ठंड चेतावनी नहीं है।",
+      "pa": "{crop} ({stage}): ਇਸ ਨਮੂਨੇ ਵਿੱਚ ਠੰਡ ਦੀ ਸ਼੍ਰੇਣੀ {risk} ਹੈ। ਇਸ ਫਸਲ ਅਤੇ ਅਵਸਥਾ ਬਾਰੇ ਖੇਤੀਬਾੜੀ ਮਾਹਿਰ ਜਾਂ ਸਥਾਨਕ ਖੇਤੀ ਅਧਿਕਾਰੀ ਨਾਲ ਸੰਪਰਕ ਕਰੋ। ਇਹ ਸੁਨੇਹਾ ਸਿੰਚਾਈ, ਜਲਦੀ ਵਾਢੀ, ਦਵਾਈ ਜਾਂ ਹੋਰ ਸੁਰੱਖਿਆ ਨਹੀਂ ਕਹਿੰਦਾ। ਇਹ ਪੱਕੀ ਠੰਡ ਚੇਤਾਵਨੀ ਨਹੀਂ ਹੈ।"
+    }
+  },
+  "crop_sentences": {
+    "Wheat": {
+      "en": "Crop note: written for wheat. It does not measure how vulnerable this wheat crop actually is.",
+      "hi": "फसल नोट: यह गेहूं के लिए लिखा गया है। यह इस गेहूं की असली संवेदनशीलता नहीं मापता।",
+      "pa": "ਫਸਲ ਨੋਟ: ਇਹ ਕਣਕ ਲਈ ਲਿਖਿਆ ਗਿਆ ਹੈ। ਇਹ ਇਸ ਕਣਕ ਦੀ ਅਸਲ ਸੰਵੇਦਨਸ਼ੀਲਤਾ ਨਹੀਂ ਮਾਪਦਾ।"
+    },
+    "Mustard": {
+      "en": "Crop note: written for mustard. It does not measure how vulnerable this mustard crop actually is.",
+      "hi": "फसल नोट: यह सरसों के लिए लिखा गया है। यह इस सरसों की असली संवेदनशीलता नहीं मापता।",
+      "pa": "ਫਸਲ ਨੋਟ: ਇਹ ਸਰ੍ਹੋਂ ਲਈ ਲਿਖਿਆ ਗਿਆ ਹੈ। ਇਹ ਇਸ ਸਰ੍ਹੋਂ ਦੀ ਅਸਲ ਸੰਵੇਦਨਸ਼ੀਲਤਾ ਨਹੀਂ ਮਾਪਦਾ।"
+    },
+    "Potato": {
+      "en": "Crop note: written for potato. It does not measure how vulnerable this potato crop actually is.",
+      "hi": "फसल नोट: यह आलू के लिए लिखा गया है। यह इस आलू की असली संवेदनशीलता नहीं मापता।",
+      "pa": "ਫਸਲ ਨੋਟ: ਇਹ ਆਲੂ ਲਈ ਲਿਖਿਆ ਗਿਆ ਹੈ। ਇਹ ਇਸ ਆਲੂ ਦੀ ਅਸਲ ਸੰਵੇਦਨਸ਼ੀਲਤਾ ਨਹੀਂ ਮਾਪਦਾ।"
+    }
+  },
+  "stage_sentences": {
+    "establishment": {
+      "en": "Stage note: early establishment. The engine cannot see the real stage in the field.",
+      "hi": "अवस्था नोट: शुरुआती अवस्था। इंजन खेत की असली अवस्था नहीं देख सकता।",
+      "pa": "ਅਵਸਥਾ ਨੋਟ: ਸ਼ੁਰੂਆਤੀ ਅਵਸਥਾ। ਇੰਜਣ ਖੇਤ ਦੀ ਅਸਲ ਅਵਸਥਾ ਨਹੀਂ ਵੇਖ ਸਕਦਾ।"
+    },
+    "vegetative": {
+      "en": "Stage note: leafy growth. The engine cannot see the real stage in the field.",
+      "hi": "अवस्था नोट: पत्तियों वाली बढ़त। इंजन खेत की असली अवस्था नहीं देख सकता।",
+      "pa": "ਅਵਸਥਾ ਨੋਟ: ਪੱਤਿਆਂ ਵਾਲੀ ਅਵਸਥਾ। ਇੰਜਣ ਖੇਤ ਦੀ ਅਸਲ ਅਵਸਥਾ ਨਹੀਂ ਵੇਖ ਸਕਦਾ।"
+    },
+    "sensitive_growth": {
+      "en": "Stage note: the prototype's sensitive-growth label. The engine cannot see the real stage in the field.",
+      "hi": "अवस्था नोट: प्रारूप की संवेदनशील बढ़त। इंजन खेत की असली अवस्था नहीं देख सकता।",
+      "pa": "ਅਵਸਥਾ ਨੋਟ: ਨਮੂਨੇ ਦੀ ਸੰਵੇਦਨਸ਼ੀਲ ਅਵਸਥਾ। ਇੰਜਣ ਖੇਤ ਦੀ ਅਸਲ ਅਵਸਥਾ ਨਹੀਂ ਵੇਖ ਸਕਦਾ।"
+    },
+    "maturity": {
+      "en": "Stage note: maturity. This is not advice to harvest.",
+      "hi": "अवस्था नोट: पकने की अवस्था। यह कटाई की सलाह नहीं है।",
+      "pa": "ਅਵਸਥਾ ਨੋਟ: ਪੱਕਣ ਦੀ ਅਵਸਥਾ। ਇਹ ਵਾਢੀ ਦੀ ਸਲਾਹ ਨਹੀਂ ਹੈ।"
+    }
+  },
+  "fallback": {
+    "en": "A specific prototype note for this crop, stage, and risk level is not in the configuration. No field action is suggested. Please ask an agricultural expert. This system is not a validated frost warning.",
+    "hi": "इस फसल, अवस्था और जोखिम स्तर के लिए अलग नोट सेटिंग में नहीं है। कोई खेत वाला कदम इस संदेश से नहीं सुझाया जाता। कृपया कृषि विशेषज्ञ से पूछें। यह प्रमाणित ठंड चेतावनी नहीं है।",
+    "pa": "ਇਸ ਫਸਲ, ਅਵਸਥਾ ਅਤੇ ਜੋਖਮ ਪੱਧਰ ਲਈ ਵੱਖਰਾ ਨੋਟ ਸੰਰਚਨਾ ਵਿੱਚ ਨਹੀਂ ਹੈ। ਇਸ ਸੁਨੇਹੇ ਤੋਂ ਖੇਤ ਵਿੱਚ ਕੋਈ ਕੰਮ ਨਹੀਂ ਸੁਝਾਇਆ ਜਾਂਦਾ। ਕਿਰਪਾ ਕਰਕੇ ਖੇਤੀਬਾੜੀ ਮਾਹਿਰ ਨੂੰ ਪੁੱਛੋ। ਇਹ ਪ੍ਰਮਾਣਿਤ ਠੰਡ ਚੇਤਾਵਨੀ ਨਹੀਂ ਹੈ।"
+  },
+  "overrides": {}
+}
