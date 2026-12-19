@@ -42,9 +42,12 @@ class VoiceRequest(BaseModel):
 
 
 class VoiceResponse(BaseModel):
-    status: Literal["text_ready"]
-    text: str
+    status: str
     language: str
+    voice: str | None = None
+    mime_type: str | None = None
+    audio_base64: str | None = None
+    detail: str | None = None
 
 
 class SmsRequest(BaseModel):
@@ -55,7 +58,10 @@ class SmsResponse(BaseModel):
     id: str
     alert_id: str
     farmer_id: str
-    status: Literal["recorded_only"]
+    status: str
+    message_id: str | None = None
+    delivery: str = "not_attempted"
+    detail: str | None = None
 
 
 class FeedbackCreate(BaseModel):

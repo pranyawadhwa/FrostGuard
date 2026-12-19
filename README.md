@@ -42,6 +42,12 @@ See [the command guide](docs/commands.md) for command explanations and [test res
 - docs/api.md contains the team contract and handover notes.
 - frontend, frost_engine and notifications are reserved for team integration.
 
+## AWS voice, SMS and database
+
+The SAM template creates the DynamoDB table and grants the Lambda execution role only the DynamoDB, Polly synthesis and SNS publish actions it needs. AWS keys must never be added to this repository or frontend. The default local configuration (`FROSTGUARD_AWS_MODE=local`) does not call AWS, create fake audio, or claim SMS delivery.
+
+Amazon Polly can generate MP3 audio for English and Hindi; Punjabi is returned as explicitly unsupported because Polly has no Punjabi voice. Enable real SMS only by setting both `FROSTGUARD_AWS_MODE=aws` and `FROSTGUARD_SMS_ENABLED=true` in the deployed environment after SNS setup. See [the API guide](docs/api.md) for setup and response details.
+
 ## Deployment preparation
 
 The SAM template defines a Lambda function, HTTP API Gateway, DynamoDB and a disabled EventBridge schedule. SAM can build with `sam build --template-file infra/template.yaml`. Deployment requires an AWS account and authorization. The template uses a table name environment variable and a generated execution role. Polly and SNS are planned integrations. Voice and SMS routes currently return text or record a request only. No AWS deployment or message delivery is implied.

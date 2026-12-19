@@ -53,6 +53,27 @@ Crops use Wheat, Mustard or Potato. Invalid request fields return 422. Unknown v
 
 Repository remote is https://github.com/pranyawadhwa/FrostGuard. Pull the latest shared branch before integrating. Weather fetching lives in backend/weather/service.py, snapshots in backend/weather/archive.py, schemas in backend/api/weather_models.py, and configuration in backend/config/pilot_config.json. Use README.md for Windows setup and test commands. Read the test results in docs/test-results.md.
 
-## AWS integration plan
+## AWS integrations
+
+`POST /api/voice` accepts the existing `text` and `language` fields and returns:
+
+```json
+{"status":"generated","language":"hi","voice":"Aditi","mime_type":"audio/mpeg","audio_base64":"...","detail":null}
+```
+
+`audio_base64` is present only when Polly actually returned MP3 bytes. In local mode its status is `local_mode` and it contains no invented audio. English uses Aditi with `en-IN`; Hindi uses Aditi with `hi-IN`. Amazon Polly does not currently provide Punjabi (`pa-IN`), so Punjabi returns `unsupported_language` with no audio.
+
+`POST /api/alerts/{alert_id}/sms` returns a status such as `accepted_by_sns`, `disabled`, `local_mode`, `invalid_phone`, `permission_denied`, or `failed`. `accepted_by_sns` means SNS accepted the publish request, not that a phone received it. Phone numbers must be E.164, e.g. `+919876543210`.
+
+Storage helpers are `create_farmer`, `get_farmer`, `list_farmers`, `save_assessment`, `get_alerts`, and `save_feedback` in `backend/storage/repository.py`. Records use the shared DynamoDB table with a kind/id key; villages, assessments, alerts, feedback and notification history use separate kinds.
+
+## AWS setup (simple version)
+
+1. Install Python 3.12 and run the README local setup commands. Local mode is the default; it uses memory and never contacts AWS.
+2. To deploy, install the AWS CLI and AWS SAM CLI, sign in with an IAM identity that can deploy CloudFormation/SAM, then run `sam build --template-file infra/template.yaml` and `sam deploy --guided` from the repository root.
+3. Lambda receives only IAM-role permissions for DynamoDB, Polly synthesis and SNS publishing. Do not create or paste access keys into this project. If you use the AWS CLI locally, configure its normal credential profile outside the repository.
+4. After deployment, set `FROSTGUARD_SMS_ENABLED=true` only after the SNS account/region is approved for production SMS and spending limits/origination requirements are configured. Set `FROSTGUARD_AWS_MODE=aws` only in an AWS environment with the Lambda role. Keep it `local` for demos.
+
+## Previous plan
 
 Lambda serves the API through HTTP API Gateway. DynamoDB stores pilot records. An initially disabled EventBridge schedule can fetch and store forecasts. Polly can later synthesize voice from the text contract, and SNS can deliver consented SMS after the team implements delivery and verifies AWS configuration. No credentials belong in the repository. No live AWS test has been performed by this foundation.

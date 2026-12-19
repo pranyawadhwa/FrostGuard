@@ -7,7 +7,10 @@ from pydantic import BaseModel
 from backend.config import CONFIG, VILLAGES
 from backend.weather.archive import fetch_and_store
 from backend.api.weather_models import Weather, WeatherBatch
-from backend.storage.repository import store
+from backend.storage.repository import (store, create_farmer as store_farmer, get_farmer,
+    list_farmers, save_assessment, get_alerts, save_feedback)
+from backend.notifications.polly_service import synthesize_advisory
+from backend.notifications.sns_service import publish_frost_sms
 from backend.api.models import (FarmerCreate, Farmer, AssessmentCreate, Assessment,
     Alert, VoiceRequest, VoiceResponse, SmsRequest, SmsResponse, FeedbackCreate, Feedback)
 
@@ -74,45 +77,52 @@ def weather(village_id: str):
 @app.post("/api/farmers", response_model=Farmer, status_code=201)
 def create_farmer(body: FarmerCreate):
     require_village(body.village_id)
-    return save("farmer", Farmer(**body.model_dump(), **identify()))
+    farmer = Farmer(**body.model_dump(), **identify())
+    store_farmer(farmer.model_dump(mode="json"))
+    return farmer
 
 
 @app.get("/api/farmers", response_model=list[Farmer])
 def farmers():
-    return store.list("farmer")
+    return list_farmers()
 
 
 @app.post("/api/assessments", response_model=Assessment, status_code=202)
 def assessment(body: AssessmentCreate):
     require_village(body.village_id)
-    return save("assessment", Assessment(**body.model_dump(), **identify()))
+    record = Assessment(**body.model_dump(), **identify())
+    save_assessment(record.model_dump(mode="json"))
+    return record
 
 
 @app.get("/api/alerts", response_model=list[Alert])
 def alerts():
-    return store.list("alert")
+    return get_alerts()
 
 
 @app.post("/api/voice", response_model=VoiceResponse)
 def voice(body: VoiceRequest):
-    return VoiceResponse(status="text_ready", **body.model_dump())
+    return VoiceResponse(**synthesize_advisory(body.text, body.language))
 
 
 @app.post("/api/alerts/{alert_id}/sms", response_model=SmsResponse, status_code=202)
 def sms(alert_id: str, body: SmsRequest):
     if not store.get("alert", alert_id):
         raise HTTPException(404, "Unknown alert")
-    farmer = store.get("farmer", body.farmer_id)
+    farmer = get_farmer(body.farmer_id)
     if not farmer:
         raise HTTPException(404, "Unknown farmer")
     if not farmer.get("sms_consent") or not farmer.get("phone"):
         raise HTTPException(422, "Farmer phone and SMS consent required")
-    result = SmsResponse(id=str(uuid4()), alert_id=alert_id, farmer_id=body.farmer_id, status="recorded_only")
-    return save("sms", result)
+    published = publish_frost_sms(farmer["phone"], store.get("alert", alert_id)["message"])
+    result = SmsResponse(id=str(uuid4()), alert_id=alert_id, farmer_id=body.farmer_id, **published)
+    return save("sms_notification", result)
 
 
 @app.post("/api/feedback", response_model=Feedback, status_code=201)
 def feedback(body: FeedbackCreate):
-    if body.farmer_id and not store.get("farmer", body.farmer_id):
+    if body.farmer_id and not get_farmer(body.farmer_id):
         raise HTTPException(404, "Unknown farmer")
-    return save("feedback", Feedback(**body.model_dump(), **identify()))
+    record = Feedback(**body.model_dump(), **identify())
+    save_feedback(record.model_dump(mode="json"))
+    return record

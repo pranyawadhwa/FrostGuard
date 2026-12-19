@@ -16,11 +16,22 @@ Resources:
           AttributeType: S
         - AttributeName: id
           AttributeType: S
+        - AttributeName: created_at
+          AttributeType: S
       KeySchema:
         - AttributeName: kind
           KeyType: HASH
         - AttributeName: id
           KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: KindCreatedAtIndex
+          KeySchema:
+            - AttributeName: kind
+              KeyType: HASH
+            - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -29,9 +40,18 @@ Resources:
       Environment:
         Variables:
           FROSTGUARD_TABLE: !Ref PilotTable
+          FROSTGUARD_AWS_MODE: aws
+          FROSTGUARD_SMS_ENABLED: 'false'
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref PilotTable
+        - Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: '*'
       Events:
         Api:
           Type: HttpApi

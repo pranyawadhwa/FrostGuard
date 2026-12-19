@@ -79,7 +79,9 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(farmer.status_code, 201)
         fid = farmer.json()["id"]
         self.assertEqual(self.client.post("/api/assessments", json={"village_id": "035749", "crop": "Wheat"}).status_code, 202)
-        self.assertEqual(self.client.post("/api/voice", json={"text": "Demo", "language": "pa"}).json()["status"], "text_ready")
+        voice = self.client.post("/api/voice", json={"text": "Demo", "language": "pa"}).json()
+        self.assertEqual(voice["status"], "unsupported_language")
+        self.assertIsNone(voice["audio_base64"])
         self.assertEqual(self.client.post("/api/feedback", json={"farmer_id": fid, "rating": 5}).status_code, 201)
         self.assertEqual(self.client.post("/api/alerts/missing/sms", json={"farmer_id": fid}).status_code, 404)
 
