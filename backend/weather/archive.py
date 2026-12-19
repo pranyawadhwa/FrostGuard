@@ -5,5 +5,5 @@ from backend.weather.service import get_weather
 
 def fetch_and_store(village_id):
     weather = get_weather(village_id)
-    store.put("weather", {"id": str(uuid4()), "weather": weather})
+    store.put("weather", {"id": str(uuid4()), "created_at": weather["retrieved_at"], "weather": weather})
     return weather

@@ -1,5 +1,7 @@
 # Weather API handover for Person 3
 
+> Historical handover. This document describes an earlier project stage. See README.md and docs/api.md for current behavior.
+
 Run the backend from the repository root and use http://127.0.0.1:8000 as the base URL.
 
 ## Endpoints

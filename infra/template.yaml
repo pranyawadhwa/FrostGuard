@@ -4,7 +4,7 @@ Description: FrostGuard Bathinda pilot
 Globals:
   Function:
     Runtime: python3.12
-    Timeout: 30
+    Timeout: 120
     MemorySize: 256
 Resources:
   PilotTable:
@@ -58,11 +58,16 @@ Resources:
           Properties:
             Path: /{proxy+}
             Method: ANY
+        Frontend:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: GET
         WeatherSchedule:
           Type: Schedule
           Properties:
             Schedule: rate(6 hours)
-            Enabled: false
+            Enabled: true
 Outputs:
   ApiUrl:
     Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'

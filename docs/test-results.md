@@ -1,5 +1,17 @@
 # Verification results
 
+## Current integration verification
+
+- Python unittest suite with live weather mode selected — 52 passed.
+- Python unittest suite with simulated mode selected — 52 passed. Forecast tests select live mode with mocked responses.
+- Node dashboard logic tests — 4 passed using a simulated DOM.
+- The Starlette test client emitted a deprecation warning. Tests completed successfully.
+- Live Open-Meteo was attempted for 035749, 035740 and 035734. Each returned labelled simulated fallback with 24 hourly records. Live forecasts remain unverified in this environment.
+- The local server started, but browser access timed out. Visual layout, console errors and mobile interaction remain unverified.
+- AWS adapters were tested with fakes. No AWS deployment, live service calls or SMS delivery tests were performed.
+
+## Historical verification records
+
 ## Automated tests
 
 Command

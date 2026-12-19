@@ -1,55 +1,94 @@
 # FrostGuard
 
-A Bathinda, Punjab crop frost early-warning pilot. This foundation provides a FastAPI backend for three configured villages. The frontend and frost engine are separate team responsibilities.
+FrostGuard is a Bathinda, Punjab pilot for exploring weather-based frost scores and crop advisories. The scoring model and advisory text are illustrative prototypes requiring agricultural expert validation. They are unsuitable for operational decisions.
 
 ## Pilot scope
 
-| Village | Census ID | Latitude | Longitude |
-| --- | --- | --- | --- |
-| Goniana Kalan | 035749 | 30.3419 | 74.9487 |
-| Gill Patti | 035740 | 30.27535 | 74.94087 |
-| Bhucho Kalan | 035734 | 30.2376 | 75.0816 |
+The source of truth for villages, coordinates, crops and languages is [the central configuration](backend/config/pilot_config.json). The API and dashboard read it directly. Growth stages and scoring assumptions live in [crop profiles](backend/frost_engine/crop_profiles.json) and [scoring configuration](backend/frost_engine/scoring_config.json).
 
-These are representative points, not surveyed boundaries. Crops are Wheat, Mustard and Potato. English is primary, with Hindi and Punjabi alternatives. Edit the versioned configuration deliberately when expanding the pilot.
+## Windows quick start
 
-## Windows setup
+Install Python 3.12 from python.org and open PowerShell in the repository folder. Run these commands one at a time.
 
-Install Python 3.12 from python.org and open PowerShell in this folder. Run each command in order.
-
-```powershell
+~~~powershell
 python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+~~~
+
+Run tests with the default live-weather setting and local storage. Weather tests use controlled responses and do not need a live forecast.
+
+~~~powershell
+$env:FROSTGUARD_WEATHER_MODE = "live"
+$env:FROSTGUARD_AWS_MODE = "local"
+$env:FROSTGUARD_TABLE = ""
+$env:FROSTGUARD_SMS_ENABLED = "false"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+~~~
+
+If Node.js is installed, run the dashboard logic tests too.
+
+~~~powershell
+node --test tests/frontend.test.cjs
+~~~
+
+Start the local application with Open-Meteo forecasts:
+
+~~~powershell
+$env:FROSTGUARD_WEATHER_MODE = "live"
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
-```
+~~~
 
-The first command shows the installed Python version. The second creates a project-only environment. The third installs the packages listed in requirements.txt. The fourth runs the tests. The last starts the local server. Open http://127.0.0.1:8000/docs for interactive API documentation. Press Ctrl+C to stop the server.
+For a deterministic local demo with synthetic weather, stop the server and run:
 
-Try http://127.0.0.1:8000/api/weather/035749 in your browser. Open-Meteo needs an internet connection. If it fails, the response explicitly says simulated.
+~~~powershell
+$env:FROSTGUARD_WEATHER_MODE = "simulated"
+$env:FROSTGUARD_AWS_MODE = "local"
+$env:FROSTGUARD_TABLE = ""
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+~~~
 
-See [the command guide](docs/commands.md) for command explanations and [test results](docs/test-results.md) for verification.
+Open http://127.0.0.1:8000 in a browser. Register a demo farmer, choose the village, crop and stage, retrieve weather, and calculate an assessment. Switch advisory languages, inspect history and submit feedback. The API documentation is at http://127.0.0.1:8000/docs.
 
-## Project map
+Press Ctrl+C to stop. To request Open-Meteo forecasts, set FROSTGUARD_WEATHER_MODE to "live" before starting the server. The service returns clearly labelled simulated data if the live request fails. Local records are held in memory and disappear when the process stops. Use fictional farmer details for demos.
 
-- backend/main.py contains the API routes.
-- backend/config/pilot_config.json contains the pilot settings.
-- backend/weather contains fetching, parsing and snapshot storage.
-- backend/api contains request and response models.
-- backend/storage contains memory and DynamoDB storage adapters.
-- infra/template.yaml is the AWS SAM template.
-- tests contains automated tests.
-- docs/api.md contains the team contract and handover notes.
-- frontend, frost_engine and notifications are reserved for team integration.
+The default weather mode is `live`. The `simulated` mode generates synthetic weather. The example environment file is a reference and is not loaded automatically. Set variables in the PowerShell window used to start the application.
 
-## AWS voice, SMS and database
+To run the suite from a shell in simulated mode, use the following commands. Forecast tests explicitly select live mode with mocked HTTP responses. Earlier versions of the tests could fail when simulated mode bypassed the mock forecast.
 
-The SAM template creates the DynamoDB table and grants the Lambda execution role only the DynamoDB, Polly synthesis and SNS publish actions it needs. AWS keys must never be added to this repository or frontend. The default local configuration (`FROSTGUARD_AWS_MODE=local`) does not call AWS, create fake audio, or claim SMS delivery.
+~~~powershell
+$env:FROSTGUARD_WEATHER_MODE = "simulated"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+$env:FROSTGUARD_WEATHER_MODE = "live"
+~~~
 
-Amazon Polly can generate MP3 audio for English and Hindi; Punjabi is returned as explicitly unsupported because Polly has no Punjabi voice. Enable real SMS only by setting both `FROSTGUARD_AWS_MODE=aws` and `FROSTGUARD_SMS_ENABLED=true` in the deployed environment after SNS setup. See [the API guide](docs/api.md) for setup and response details.
+Calculating an assessment displays the weather snapshot used for its score. Retrieving weather on its own shows a new preview and clears the previous assessment.
 
-## Deployment preparation
+## Audio and SMS
 
-The SAM template defines a Lambda function, HTTP API Gateway, DynamoDB and a disabled EventBridge schedule. SAM can build with `sam build --template-file infra/template.yaml`. Deployment requires an AWS account and authorization. The template uses a table name environment variable and a generated execution role. Polly and SNS are planned integrations. Voice and SMS routes currently return text or record a request only. No AWS deployment or message delivery is implied.
+The local voice endpoint reports that Polly is unavailable in local mode. The browser demo voice uses an installed browser or operating-system voice when available. It produces no MP3. Polly support in this project covers English and Hindi. Punjabi returns an explicit unsupported status.
 
-Local storage is in memory and clears when the server stops. AWS storage uses DynamoDB when FROSTGUARD_TABLE is set. The pilot API has no user authentication and should remain private until access controls and privacy handling are agreed. Do not use real farmer details in public demos.
+SMS requires an opted-in farmer with an E.164 phone number and an explicit request. Simulated assessments cannot trigger SMS. The application records one attempt per farmer, village, crop, stage, language and local retrieval date. A duplicate request returns a duplicate status. SNS acceptance does not confirm handset delivery.
+
+## AWS deployment
+
+The [SAM template](infra/template.yaml) is the deployment source. It defines the API, Lambda function, DynamoDB table and six-hour schedule. The schedule is enabled in the template and can incur charges after deployment. SMS is disabled by default. Review the template and estimated costs with your AWS administrator before deploying.
+
+Install the AWS CLI and SAM CLI from their official installers. Use your organization's approved AWS account and deployment process. From the repository root, an authorized operator can run:
+
+~~~powershell
+sam validate --template-file infra/template.yaml
+sam build --template-file infra/template.yaml
+sam deploy --guided --template-file .aws-sam/build/template.yaml
+~~~
+
+The guided deployment prompts for a stack name and region. The stack output ApiUrl is the dashboard base URL. Check the deployed health endpoint and perform an approved test with fictional data. Deployment and cloud service behavior require a real AWS account and have not been verified in this workspace. Consult your AWS administrator for IAM and CORS configuration before deployment.
+
+The template enables AWS mode and supplies the table name. SMS remains disabled unless an authorized operator deliberately enables it. Real SMS can incur charges and requires SNS account setup. Avoid using real farmer data until the team has completed its privacy and access review. The pilot has no application authentication.
+
+## Verification
+
+The automated suite exercises the API journey for all three configured villages, scoring, translations, simulated fallback, persistence adapters, notification deduplication and scheduled processing. AWS calls in tests use fakes. Dashboard logic tests use a simulated DOM. See [verification results](docs/test-results.md) for the latest browser and live-weather limitations. Real DynamoDB, Polly, SNS, API Gateway, Lambda and EventBridge have not been tested here.
+
+See [the API guide](docs/api.md) for endpoint details. The historical team handovers remain in docs.

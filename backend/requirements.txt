@@ -1,7 +1,1 @@
-fastapi>=0.115,<1
-uvicorn>=0.30,<1
-httpx>=0.27,<1
-pydantic>=2.9,<3
-mangum>=0.19,<1
-boto3>=1.35,<2
-tzdata>=2024.1
+-r ../requirements.txt

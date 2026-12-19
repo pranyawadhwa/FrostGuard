@@ -1,4 +1,5 @@
 import unittest
+import os
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -24,6 +25,9 @@ RAW = {
 class PilotTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        mode = patch.dict(os.environ, {"FROSTGUARD_WEATHER_MODE": "live"})
+        mode.start()
+        self.addCleanup(mode.stop)
 
     def test_villages_and_coordinates(self):
         expected = {"035749": (30.3419, 74.9487), "035740": (30.27535, 74.94087),
@@ -78,7 +82,8 @@ class PilotTests(unittest.TestCase):
         farmer = self.client.post("/api/farmers", json={"name": "Demo", "village_id": "035749", "crop": "Wheat"})
         self.assertEqual(farmer.status_code, 201)
         fid = farmer.json()["id"]
-        self.assertEqual(self.client.post("/api/assessments", json={"village_id": "035749", "crop": "Wheat"}).status_code, 202)
+        with patch("backend.integration.fetch_and_store", return_value=parse_forecast(RAW, VILLAGES["035749"], NOW)):
+            self.assertEqual(self.client.post("/api/assessments", json={"village_id": "035749", "crop": "Wheat"}).status_code, 202)
         voice = self.client.post("/api/voice", json={"text": "Demo", "language": "pa"}).json()
         self.assertEqual(voice["status"], "unsupported_language")
         self.assertIsNone(voice["audio_base64"])

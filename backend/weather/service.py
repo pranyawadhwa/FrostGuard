@@ -1,6 +1,7 @@
 """Open-Meteo model forecasts and explicitly synthetic fallback."""
 from datetime import datetime, timedelta, timezone
 import math
+import os
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -77,6 +78,8 @@ def simulated(village, now):
 def get_weather(village_id, client=None, now=None):
     village = VILLAGES[village_id]
     now = now or datetime.now(timezone.utc)
+    if os.getenv("FROSTGUARD_WEATHER_MODE", "live").lower() == "simulated":
+        return simulated(village, now)
     params = {
         "latitude": village["latitude"], "longitude": village["longitude"],
         "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m,cloud_cover,dew_point_2m",

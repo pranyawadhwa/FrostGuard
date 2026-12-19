@@ -1,5 +1,9 @@
 from datetime import datetime, timezone
 from uuid import uuid4
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from backend.integration import create_assessment, notification_key
+from backend.frost_engine import supported_growth_stages, supported_languages
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -43,6 +47,11 @@ def health():
 @app.get("/api/config")
 def config():
     return CONFIG
+
+
+@app.get("/api/options")
+def options():
+    return {"growth_stages": supported_growth_stages(), "languages": supported_languages()}
 
 
 @app.get("/api/villages")
@@ -90,9 +99,20 @@ def farmers():
 @app.post("/api/assessments", response_model=Assessment, status_code=202)
 def assessment(body: AssessmentCreate):
     require_village(body.village_id)
-    record = Assessment(**body.model_dump(), **identify())
-    save_assessment(record.model_dump(mode="json"))
-    return record
+    if body.farmer_id:
+        farmer = get_farmer(body.farmer_id)
+        if not farmer:
+            raise HTTPException(404, "Unknown farmer")
+        if (farmer["village_id"], farmer["crop"]) != (body.village_id, body.crop):
+            raise HTTPException(422, "Farmer village and crop must match assessment")
+        farmer.update(growth_stage=body.growth_stage, language=body.language)
+        store_farmer(farmer)
+    return create_assessment(**body.model_dump())
+
+
+@app.get("/api/assessments", response_model=list[Assessment])
+def assessments():
+    return sorted(store.list("assessment"), key=lambda item: item["created_at"], reverse=True)
 
 
 @app.get("/api/alerts", response_model=list[Alert])
@@ -107,16 +127,31 @@ def voice(body: VoiceRequest):
 
 @app.post("/api/alerts/{alert_id}/sms", response_model=SmsResponse, status_code=202)
 def sms(alert_id: str, body: SmsRequest):
-    if not store.get("alert", alert_id):
+    alert = store.get("alert", alert_id)
+    if not alert:
         raise HTTPException(404, "Unknown alert")
     farmer = get_farmer(body.farmer_id)
     if not farmer:
         raise HTTPException(404, "Unknown farmer")
     if not farmer.get("sms_consent") or not farmer.get("phone"):
         raise HTTPException(422, "Farmer phone and SMS consent required")
-    published = publish_frost_sms(farmer["phone"], store.get("alert", alert_id)["message"])
-    result = SmsResponse(id=str(uuid4()), alert_id=alert_id, farmer_id=body.farmer_id, **published)
-    return save("sms_notification", result)
+    if (farmer["village_id"], farmer["crop"]) != (alert["village_id"], alert["crop"]):
+        raise HTTPException(422, "Farmer and alert must match")
+    key = notification_key(alert, farmer)
+    pending = {"id": key, "alert_id": alert_id, "farmer_id": body.farmer_id,
+               "status": "pending", "created_at": stamp()}
+    if not store.claim("sms_notification", pending):
+        previous = store.get("sms_notification", key)
+        return SmsResponse(**{**previous, "status": "duplicate",
+                              "detail": "A notification for this forecast date was already attempted."})
+    if alert["simulated"]:
+        published = {"status": "simulated_blocked", "message_id": None, "delivery": "not_attempted",
+                     "detail": "Simulated weather cannot trigger SMS."}
+    else:
+        published = publish_frost_sms(farmer["phone"], alert["message"])
+    result = {**pending, **published}
+    store.put("sms_notification", result)
+    return SmsResponse(**result)
 
 
 @app.post("/api/feedback", response_model=Feedback, status_code=201)
@@ -126,3 +161,6 @@ def feedback(body: FeedbackCreate):
     record = Feedback(**body.model_dump(), **identify())
     save_feedback(record.model_dump(mode="json"))
     return record
+
+
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")

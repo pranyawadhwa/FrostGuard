@@ -18,6 +18,14 @@ class MemoryStore:
         with _lock:
             _records[(kind, item["id"])] = dict(item)
 
+    def claim(self, kind, item):
+        with _lock:
+            key = (kind, item["id"])
+            if key in _records:
+                return False
+            _records[key] = dict(item)
+            return True
+
     def get(self, kind, item_id):
         with _lock:
             value = _records.get((kind, item_id))
@@ -40,6 +48,17 @@ class DynamoStore:
     def put(self, kind, item):
         self.table.put_item(Item={"kind": kind, "id": item["id"], "created_at": item.get("created_at", ""),
                                   "payload": json.dumps(item, ensure_ascii=False)})
+
+    def claim(self, kind, item):
+        try:
+            self.table.put_item(Item={"kind": kind, "id": item["id"], "created_at": item.get("created_at", ""),
+                                      "payload": json.dumps(item, ensure_ascii=False)},
+                                ConditionExpression="attribute_not_exists(id)")
+            return True
+        except Exception as exc:
+            if getattr(exc, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
 
     def get(self, kind, item_id):
         item = self.table.get_item(Key={"kind": kind, "id": item_id}).get("Item")

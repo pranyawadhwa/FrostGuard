@@ -1,4 +1,5 @@
 import unittest
+import os
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -21,6 +22,9 @@ RAW = {
 class WeatherTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        mode = patch.dict(os.environ, {"FROSTGUARD_WEATHER_MODE": "live"})
+        mode.start()
+        self.addCleanup(mode.stop)
 
     def forecast(self, village_id):
         return parse_forecast(RAW, VILLAGES[village_id], NOW)

@@ -1,5 +1,7 @@
 # Frost engine handover for Person 4
 
+> Historical handover. This document describes an earlier project stage. See README.md and docs/api.md for current behavior.
+
 Person 3 owns the frost-risk calculation. This library does not change the API, the weather fetcher, storage, or notifications. Call it with a weather object Person 2 already returns, plus a crop, a growth stage, and a language.
 
 The score is an illustrative prototype. It is not a validated frost probability. Do not send it to farmers as a confirmed warning, and do not turn it into advice to irrigate, harvest, spray, or use other protection.
