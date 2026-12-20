@@ -5,27 +5,17 @@ import { Activity, AlertTriangle, Bell, Check, ChevronRight, Cloud, CloudSun, Dr
 import { api } from './api'
 import { translations } from './translations'
 
-const villagesFallback = [
-  { id: '035749', name: 'Goniana Kalan', latitude: 30.3419, longitude: 74.9487 },
-  { id: '035740', name: 'Gill Patti', latitude: 30.27535, longitude: 74.94087 },
-  { id: '035734', name: 'Bhucho Kalan', latitude: 30.2376, longitude: 75.0816 },
-]
-const crops = ['Wheat', 'Mustard', 'Potato']
+const stageLabels = { establishment:'stageEstablishment', vegetative:'stageVegetative', sensitive_growth:'stageSensitive', maturity:'stageMaturity' }
 const nav = [ ['Overview', Home], ['Village intelligence', MapPin], ['Register farmer', Users], ['Frost assessment', Activity], ['Voice advisory', Headphones], ['Alert history', Bell], ['Feedback', MessageSquare] ]
 const navKey = { 'Overview':'Overview', 'Village intelligence':'Village', 'Register farmer':'Register', 'Frost assessment':'Assessment', 'Voice advisory':'Voice', 'Alert history':'Alerts', 'Feedback':'Feedback' }
 const cropKey = { Wheat:'cropWheat', Mustard:'cropMustard', Potato:'cropPotato' }
 const stageKeys = ['stageSowing','stageGermination','stageVegetative','stageFlowering','stageMaturity']
-function scoreWeather(w) {
-  const min = w?.daily?.map(x => x.temperature_2m_min).filter(Number.isFinite)
-  const minTemp = min?.length ? Math.min(...min) : null
+function weatherFacts(w) {
+  const mins = (w?.daily || []).map(x => x.temperature_2m_min).filter(Number.isFinite)
+  const minTemp = mins.length ? Math.min(...mins) : null
   const hours = w?.hourly || []
-  const cold = hours.filter(h => Number.isFinite(h.temperature_2m) && h.temperature_2m <= 4)
-  const humidity = cold.length ? avg(cold.map(h => h.relative_humidity_2m)) : avg(hours.map(h => h.relative_humidity_2m))
-  let score = minTemp == null ? null : Math.max(0, Math.min(100, Math.round((8 - minTemp) * 9 + (humidity || 0) * .22)))
-  const category = score == null ? 'Unavailable' : score >= 65 ? 'High' : score >= 35 ? 'Moderate' : 'Low'
-  const coldHours = hours.filter(h => Number.isFinite(h.temperature_2m)).sort((a,b) => a.temperature_2m-b.temperature_2m)
-  const peak = coldHours[0] || hours[0] || {}
-  return { score, category, minTemp, humidity: peak.relative_humidity_2m ?? humidity, wind: peak.wind_speed_10m, cloud: peak.cloud_cover, dew: peak.dew_point_2m, peak }
+  const peak = hours.filter(h => Number.isFinite(h.temperature_2m)).sort((a,b) => a.temperature_2m - b.temperature_2m)[0] || {}
+  return { minTemp, humidity: peak.relative_humidity_2m, wind: peak.wind_speed_10m, cloud: peak.cloud_cover, dew: peak.dew_point_2m }
 }
 function avg(values) { const v = values.filter(Number.isFinite); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null }
 function fmt(value, unit = '') { return Number.isFinite(value) ? `${Math.round(value * 10) / 10}${unit}` : '—' }
@@ -35,16 +25,20 @@ function dateTime(value,language) { return new Date(value).toLocaleString(langua
 export default function App() {
   const [page, setPage] = useState('Overview')
   const [language, setLanguage] = useState('en')
-  const [villages, setVillages] = useState(villagesFallback)
+  const [villages, setVillages] = useState([])
+  const [crops, setCrops] = useState(['Wheat', 'Mustard', 'Potato'])
+  const [stages, setStages] = useState(['establishment', 'vegetative', 'sensitive_growth', 'maturity'])
   const [weather, setWeather] = useState([])
   const [farmers, setFarmers] = useState([])
   const [alerts, setAlerts] = useState([])
   const [assessments, setAssessments] = useState([])
+  const [latestAssessment, setLatestAssessment] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [apiOnline, setApiOnline] = useState(false)
-  const [activeVillage, setActiveVillage] = useState(villagesFallback[0].id)
+  const [activeVillage, setActiveVillage] = useState('')
+  const [integration, setIntegration] = useState(null)
   const [busy, setBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [selectedFarmer, setSelectedFarmer] = useState('')
@@ -56,16 +50,23 @@ export default function App() {
   const refresh = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const [v, w, f, a] = await Promise.all([api.villages(), api.weather(), api.farmers(), api.alerts()])
-      setVillages(v); setWeather(w.weather || []); setFarmers(f); setAlerts(a); setApiOnline(true)
-      setActiveVillage(current => v.some(x=>x.id===current) ? current : v[0]?.id)
+      const [config, v, w, f, a, saved, opts, status] = await Promise.all([api.config(), api.villages(), api.weather(), api.farmers(), api.alerts(), api.assessments(), api.options(), api.status()])
+      const configured = config.villages?.length ? config.villages : v
+      setVillages(configured); setCrops(config.crops || ['Wheat', 'Mustard', 'Potato']); setStages(opts.growth_stages || [])
+      setWeather(w.weather || []); setFarmers(f); setAlerts(a); setAssessments(saved); setLatestAssessment(current => current || saved[0] || null); setIntegration(status); setApiOnline(true)
+      setActiveVillage(current => configured.some(x=>x.id===current) ? current : configured[0]?.id || '')
     } catch (e) { const currentT=translations[languageRef.current]; setApiOnline(false); setError(`${currentT.errorConnect} ${e.message}. ${currentT.startBackend}`) }
     finally { setLoading(false) }
   }, [])
   useEffect(() => { refresh() }, [refresh])
   useEffect(() => { if (notice) { const id = setTimeout(()=>setNotice(''), 5000); return ()=>clearTimeout(id) } }, [notice])
 
-  const records = useMemo(() => villages.map(v => ({ village:v, weather:weather.find(w=>w.village_id===v.id), risk:scoreWeather(weather.find(w=>w.village_id===v.id)) })), [villages, weather])
+  const records = useMemo(() => villages.map(v => {
+    const item = weather.find(w => w.village_id === v.id)
+    const assessment = assessments.find(a => a.village_id === v.id && a.status === 'ok')
+    const facts = weatherFacts(item)
+    return { village:v, weather:item, assessment, risk:{ ...facts, score: assessment?.risk_score ?? null, category: assessment?.risk_category || 'Unavailable', assessed: Boolean(assessment) } }
+  }), [villages, weather, assessments])
   const selected = records.find(x=>x.village.id===activeVillage) || records[0]
   const dataTypes = [...new Set(weather.map(w=>w.data_type))]
   const isSimulated = weather.length > 0 && weather.every(w=>w.data_type==='simulated')
@@ -79,17 +80,50 @@ export default function App() {
     finally { setBusy(false) }
   }
   async function register(data) {
-    const farmer = await api.register({ name: String(data.get('name')).trim(), phone: String(data.get('phone')).trim() || null, village_id: data.get('village_id'), crop: data.get('crop'), language: data.get('language'), sms_consent: data.get('sms_consent') === 'on' })
+    const farmer = await api.register({ name: String(data.get('name')).trim(), phone: String(data.get('phone')).trim() || null, village_id: data.get('village_id'), crop: data.get('crop'), growth_stage: data.get('growth_stage'), language: data.get('language'), sms_consent: data.get('sms_consent') === 'on' })
     setSelectedFarmer(farmer.id)
   }
   async function assess(data) {
-    const result = await api.assess({ village_id: data.get('village_id'), crop: data.get('crop') })
-    setAssessments(current => [result, ...current]); setActiveVillage(result.village_id)
-    setNotice(t.pendingNotice)
+    const request = { farmer_id: data.get('farmer_id') || null, village_id: data.get('village_id'), crop: data.get('crop'), growth_stage: data.get('growth_stage'), language: data.get('language') || language }
+    setLatestAssessment({ ...request, status: 'pending' })
+    try {
+      const result = await api.assess(request)
+      setLatestAssessment(result)
+      setAssessments(current => [result, ...current.filter(item => item.id !== result.id)]); setActiveVillage(result.village_id)
+      setNotice(result.simulated ? t.simulatedSaved : t.assessmentSaved)
+    } catch (e) {
+      setLatestAssessment({ ...request, status: 'failed', detail: e.message })
+      throw e
+    }
   }
   async function voice(data) {
-    const result = await api.voice({ text: String(data.get('text')).trim(), language: data.get('language') })
-    setVoiceResult(result); setNotice(t.advisoryReturned)
+    const text = String(data.get('text')).trim(); const code = data.get('language')
+    const result = await api.voice({ text, language: code })
+    setVoiceResult({ ...result, text })
+    if (result.audio_base64) new Audio(`data:${result.mime_type || 'audio/mpeg'};base64,${result.audio_base64}`).play()
+    else if (result.status === 'local_mode' || (result.status === 'unsupported_language' && code === 'pa')) {
+      const locale = { en: 'en-IN', hi: 'hi-IN', pa: 'pa-IN' }[code]
+      const speech = window.speechSynthesis
+      const matchingVoice = speech?.getVoices().find(voice => voice.lang?.toLowerCase() === locale.toLowerCase())
+      if (!speech || !matchingVoice) {
+        throw new Error(`Browser speech for ${locale} is unavailable because no matching voice is available. No speech was played.`)
+      } else {
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.lang = locale
+        utterance.voice = matchingVoice
+        speech.cancel()
+        speech.speak(utterance)
+      }
+    }
+    setNotice(result.audio_base64 ? t.audioReady : t.advisoryReturned)
+  }
+  async function sendSms(alert) {
+    if (!selectedFarmer) { setError(t.smsNeedsFarmer); return }
+    if (!window.confirm(t.smsConfirm)) return
+    setBusy(true); setError('')
+    try { const result = await api.sms(alert.id, selectedFarmer); setNotice(`${result.status} · ${result.delivery}${result.detail ? ' · ' + result.detail : ''}`) }
+    catch (e) { setError(e.message) }
+    finally { setBusy(false) }
   }
   async function feedback(data) { await api.feedback({ farmer_id: data.get('farmer_id') || null, rating: Number(data.get('rating')), comment: String(data.get('comment')).trim() }) }
 
@@ -115,9 +149,9 @@ export default function App() {
           <div className="bottom-grid"><section className="panel"><div className="panel-heading"><div><h3>{t.recentAssessments}</h3><p>{t.sessionRequests}</p></div><Activity size={19}/></div>{assessments.length===0?<div className="empty-small"><div className="empty-icon"><Activity size={18}/></div><div><b>{t.noRecentAssessments}</b><p>{t.runAssessment}</p></div></div>:<div className="recent-list">{assessments.slice(0,4).map(a=><div className="recent-row" key={a.id}><div className="recent-symbol"><Leaf size={16}/></div><div><b>{villages.find(v=>v.id===a.village_id)?.name} · {t[cropKey[a.crop]]||a.crop}</b><small>{dateTime(a.created_at,language)} · {t.queued}</small></div><span className="status-pending">{t.queued}</span></div>)}</div>}</section><section className="panel weather-panel"><div className="panel-heading"><div><h3>{t.weatherStatus}</h3><p>{t.weatherStatusNote}</p></div><CloudSun size={20}/></div>{records.map(({village,weather:w})=><div className="weather-row" key={village.id}><span className="mini-location"><MapPin size={14}/></span><b>{village.name}</b><DataBadge type={w?.data_type} t={t}/><span>{w?relativeTime(w.retrieved_at,t):t.unavailable}</span></div>)}</section></div>
         </>}
         {page==='Village intelligence'&&<VillagePage records={records} active={activeVillage} setActive={setActiveVillage} loading={loading} t={t} language={language}/>} 
-        {page==='Register farmer'&&<RegisterPage villages={villages} language={language} t={t} onSubmit={e=>submitForm(e,register,t.farmerSaved)} busy={busy} selectedFarmer={selectedFarmer}/>}
-        {page==='Frost assessment'&&<AssessmentPage records={records} villages={villages} active={activeVillage} setActive={setActiveVillage} loading={loading} assessments={assessments} onSubmit={e=>submitForm(e,assess,t.assessmentQueued)} busy={busy} language={language} t={t}/>}
-        {page==='Voice advisory'&&<VoicePage language={language} t={t} onSubmit={e=>submitForm(e,voice,t.advisoryReturned)} busy={busy} result={voiceResult}/>}
+        {page==='Register farmer'&&<RegisterPage villages={villages} crops={crops} language={language} t={t} onSubmit={e=>submitForm(e,register,t.farmerSaved)} busy={busy} selectedFarmer={selectedFarmer}/>}
+        {page==='Frost assessment'&&<AssessmentPage records={records} villages={villages} crops={crops} farmers={farmers} active={activeVillage} setActive={setActiveVillage} loading={loading} assessments={assessments} latestAssessment={latestAssessment} onSubmit={e=>submitForm(e,assess,t.assessmentSaved)} busy={busy} language={language} t={t}/>}
+        {page==='Voice advisory'&&<VoicePage language={language} farmers={farmers} assessments={assessments} villages={villages} t={t} onSubmit={e=>submitForm(e,voice,t.advisoryReturned)} busy={busy} result={voiceResult}/>}
         {page==='Alert history'&&<AlertsPage alerts={alerts} villages={villages} loading={loading} t={t} language={language}/>}
         {page==='Feedback'&&<FeedbackPage farmers={farmers} t={t} onSubmit={e=>submitForm(e,feedback,t.thanksFeedback)} busy={busy}/>}
         <footer className="footer"><span>{t.footer}</span><span>{t.footerNote}</span></footer>
@@ -162,22 +196,43 @@ function VillageMap({records,active,setActive,label}) {
   return <div ref={target} className="map-canvas" role="application" aria-label={label}/>
 }
 function Metric({icon:Icon,label,value}) {return <div className="metric"><span className="metric-icon"><Icon size={16}/></span><span><small>{label}</small><b>{value}</b></span></div>}
-function RegisterPage({villages,language,t,onSubmit,busy,selectedFarmer}) {
-  const stages = ['Sowing','Germination','Vegetative growth','Flowering','Maturity']
-  return <><PageTitle eyebrow={t.navRegister.toUpperCase()} title={t.pageRegisterTitle} text={t.pageRegisterDesc} t={t}/><div className="form-layout"><section className="panel form-panel"><form onSubmit={onSubmit}><div className="form-grid"><Field label={t.farmerName} required><input name="name" required maxLength="100" placeholder={language==='en'?'e.g. Gurpreet Singh':t.farmerName} autoComplete="name"/></Field><Field label={t.mobile} hint={t.mobileHint}><input name="phone" type="tel" maxLength="20" placeholder="+91 98765 43210" autoComplete="tel"/></Field><Field label={t.village} required><select name="village_id" required defaultValue=""><option value="" disabled>{t.selectVillage}</option>{villages.map(v=><option value={v.id} key={v.id}>{v.name}</option>)}</select></Field><Field label={t.mainCrop} required><select name="crop" defaultValue="Wheat">{crops.map(c=><option key={c} value={c}>{t[cropKey[c]]}</option>)}</select></Field><Field label={t.growthStage} hint={t.growthHint}><select name="growth_stage" defaultValue=""><option value="">{t.selectStage}</option>{stages.map((x,i)=><option key={x}>{t[stageKeys[i]]}</option>)}</select></Field><Field label={t.preferredLanguage} required><select name="language" defaultValue={language}><option value="en">{t.english}</option><option value="hi">{t.hindi}</option><option value="pa">{t.punjabi}</option></select></Field></div><label className="checkbox-row"><input type="checkbox" name="sms_consent"/><span>{t.smsConsent}</span></label><div className="form-actions"><button className="button primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={17}/>:<Users size={17}/>} {busy?t.saving:t.registerButton}</button><span>{t.saveBackend}</span></div></form>{selectedFarmer&&<div className="created-note"><Check size={17}/>{t.createdFarmer}</div>}</section><section className="side-explainer"><div className="illustration-card"><img className="illustration-image" src="https://images.unsplash.com/photo-1755689798921-f704a8a670bd?auto=format&fit=crop&w=900&q=80" alt={t.aerialPhotoAlt}/><div className="photo-caption">{t.aerialPhotoCaption}</div><div className="illustration-icon"><Sprout size={32}/></div><h3>{t.localGuidance}</h3><p>{t.localGuidanceDesc}</p><div className="explainer-rule"/><div className="explainer-row"><MapPin size={16}/><span>{t.limitedVillages}</span></div><div className="explainer-row"><Leaf size={16}/><span>{t.supportedCrops}</span></div><div className="explainer-row"><Languages size={16}/><span>{t.supportedLanguages}</span></div></div><div className="notice compact-notice"><ShieldCheck size={17}/><span>{t.demoDetails}</span></div></section></div></>
+function RegisterPage({villages,crops,language,t,onSubmit,busy,selectedFarmer}) {
+  const stages = [['establishment','stageSowing'],['vegetative','stageVegetative'],['sensitive_growth','stageFlowering'],['maturity','stageMaturity']]
+  return <><PageTitle eyebrow={t.navRegister.toUpperCase()} title={t.pageRegisterTitle} text={t.pageRegisterDesc} t={t}/><div className="form-layout"><section className="panel form-panel"><form onSubmit={onSubmit}><div className="form-grid"><Field label={t.farmerName} required><input name="name" required maxLength="100" placeholder={language==='en'?'e.g. Gurpreet Singh':t.farmerName} autoComplete="name"/></Field><Field label={t.mobile} hint={t.mobileHint}><input name="phone" type="tel" maxLength="20" placeholder="+91 98765 43210" autoComplete="tel"/></Field><Field label={t.village} required><select name="village_id" required defaultValue=""><option value="" disabled>{t.selectVillage}</option>{villages.map(v=><option value={v.id} key={v.id}>{v.name}</option>)}</select></Field><Field label={t.mainCrop} required><select name="crop" defaultValue="Wheat">{crops.map(c=><option key={c} value={c}>{t[cropKey[c]]}</option>)}</select></Field><Field label={t.growthStage} hint={t.growthHint}><select name="growth_stage" defaultValue="vegetative">{stages.map(([id,key])=><option key={id} value={id}>{t[key]}</option>)}</select></Field><Field label={t.preferredLanguage} required><select name="language" defaultValue={language}><option value="en">{t.english}</option><option value="hi">{t.hindi}</option><option value="pa">{t.punjabi}</option></select></Field></div><label className="checkbox-row"><input type="checkbox" name="sms_consent"/><span>{t.smsConsent}</span></label><div className="form-actions"><button className="button primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={17}/>:<Users size={17}/>} {busy?t.saving:t.registerButton}</button><span>{t.saveBackend}</span></div></form>{selectedFarmer&&<div className="created-note"><Check size={17}/>{t.createdFarmer}</div>}</section><section className="side-explainer"><div className="illustration-card"><img className="illustration-image" src="https://images.unsplash.com/photo-1755689798921-f704a8a670bd?auto=format&fit=crop&w=900&q=80" alt={t.aerialPhotoAlt}/><div className="photo-caption">{t.aerialPhotoCaption}</div><div className="illustration-icon"><Sprout size={32}/></div><h3>{t.localGuidance}</h3><p>{t.localGuidanceDesc}</p><div className="explainer-rule"/><div className="explainer-row"><MapPin size={16}/><span>{t.limitedVillages}</span></div><div className="explainer-row"><Leaf size={16}/><span>{t.supportedCrops}</span></div><div className="explainer-row"><Languages size={16}/><span>{t.supportedLanguages}</span></div></div><div className="notice compact-notice"><ShieldCheck size={17}/><span>{t.demoDetails}</span></div></section></div></>
 }
 
 
-function AssessmentPage({records,villages,active,setActive,loading,assessments,onSubmit,busy,language,t}) {
+function AssessmentPage({records,villages,crops,farmers,active,setActive,loading,assessments,latestAssessment,onSubmit,busy,language,t}) {
  const selected=records.find(x=>x.village.id===active)||records[0]
- return <><PageTitle eyebrow={t.navAssessment.toUpperCase()} title={t.pageAssessmentTitle} text={t.pageAssessmentDesc} t={t}/><div className="notice info-notice"><Activity size={18}/><span>{t.queuedOnly}</span></div><div className="assessment-layout"><section className="panel assessment-main"><div className="assessment-select"><Field label={t.village}><select value={active||''} onChange={e=>setActive(e.target.value)}>{villages.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field><Field label={t.selectCrop}><select id="assessment-crop" defaultValue="Wheat" onChange={e=>{const hidden=document.getElementById('assessment-crop-hidden');if(hidden)hidden.value=e.target.value}}>{crops.map(c=><option key={c} value={c}>{t[cropKey[c]]}</option>)}</select></Field></div>{selected&&<><div className="assessment-score"><div className={`big-score ${selected.risk.category.toLowerCase()}`}>{selected.risk.score??'?'}<small>/100</small></div><div><RiskPill category={selected.risk.category} t={t}/><h3>{t.villageIndicator}</h3><p>{t.personalizedUnavailable}</p></div><DataBadge type={selected.weather?.data_type} t={t}/></div><div className="metric-grid"><Metric icon={Thermometer} label={t.minimumTemperature} value={fmt(selected.risk.minTemp,' \u00b0C')}/><Metric icon={Droplets} label={t.relativeHumidity} value={fmt(selected.risk.humidity,'%')}/><Metric icon={Wind} label={t.wind} value={fmt(selected.risk.wind,' km/h')}/><Metric icon={Cloud} label={t.cloud} value={fmt(selected.risk.cloud,'%')}/></div><div className="factor-area"><h3>{t.weatherFactors}</h3><div className="factor-list"><Factor text={t.minimumForecastFactor} value={fmt(selected.risk.minTemp,' \u00b0C')}/><Factor text={t.humidityFactor} value={fmt(selected.risk.humidity,'%')}/><Factor text={t.dewFactor} value={fmt(selected.risk.dew,' \u00b0C')}/></div></div><div className="advisory-box"><div className="advisory-icon"><ShieldCheck size={20}/></div><div><b>{t.cropAdvisory}</b><p>{t.engineMissing}</p></div></div><form onSubmit={onSubmit}><input type="hidden" name="village_id" value={active}/><input type="hidden" name="crop" id="assessment-crop-hidden" value="Wheat"/><button className="button primary full-button" type="submit" disabled={busy||loading}>{busy?<LoaderCircle className="spin" size={17}/>:<Activity size={17}/>} {t.requestAssessment}</button></form></>}</section><aside className="panel recent-assessment"><div className="panel-heading"><div><h3>{t.recentRequests}</h3><p>{t.assessmentQueue}</p></div><Activity size={18}/></div>{assessments.length?<div className="recent-list">{assessments.map(a=><div className="recent-row" key={a.id}><div className="recent-symbol"><Leaf size={16}/></div><div><b>{villages.find(v=>v.id===a.village_id)?.name}</b><small>{t[cropKey[a.crop]]||a.crop} ? {dateTime(a.created_at,language)}</small></div><span className="status-pending">{t.queued}</span></div>)}</div>:<div className="empty-state"><div className="empty-icon"><Activity size={20}/></div><b>{t.noAssessmentRequests}</b><p>{t.requestsShowHere}</p></div>}</aside></div></>
+ const stages=[['establishment','stageSowing'],['vegetative','stageVegetative'],['sensitive_growth','stageFlowering'],['maturity','stageMaturity']]
+ const pending=latestAssessment&&['pending','pending_engine','queued'].includes(latestAssessment.status)
+ const successful=latestAssessment?.status==='ok'
+ const advisory=successful&&latestAssessment.advisories?.[latestAssessment.advisory_language||latestAssessment.language]
+ const statusText=pending?t.assessmentPending:latestAssessment?.status==='failed'?`${t.assessmentFailed} ${latestAssessment.detail||''}`:latestAssessment&&!successful?`${t.assessmentUnavailable} (${latestAssessment.status})`:successful?`${t.engineAssessment} · ${villages.find(v=>v.id===latestAssessment.village_id)?.name||''} · ${t[cropKey[latestAssessment.crop]]||latestAssessment.crop} · ${latestAssessment.growth_stage}`:t.weatherEstimate
+ const displayedFacts=weatherFacts(latestAssessment?.weather||selected?.weather)
+ return <><PageTitle eyebrow={t.navAssessment.toUpperCase()} title={t.pageAssessmentTitle} text={t.pageAssessmentDesc} t={t}/><div className="notice info-notice"><Activity size={18}/><span>{t.dataCaution}</span></div><div className="assessment-layout"><section className="panel assessment-main"><div className="assessment-select"><Field label={t.village}><select name="village_id" form="assessment-form" value={active||''} onChange={e=>setActive(e.target.value)}>{villages.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field><Field label={t.selectCrop}><select name="crop" form="assessment-form" defaultValue="Wheat">{crops.map(c=><option key={c} value={c}>{t[cropKey[c]]}</option>)}</select></Field><Field label={t.growthStage}><select name="growth_stage" form="assessment-form" defaultValue="vegetative">{stages.map(([id,key])=><option key={id} value={id}>{t[key]}</option>)}</select></Field><Field label={t.farmerProfile}><select name="farmer_id" form="assessment-form" defaultValue=""><option value="">{t.noFarmerLink}</option>{farmers.map(f=><option key={f.id} value={f.id}>{f.name} · {f.crop}</option>)}</select></Field><Field label={t.advisoryLanguage}><select name="language" form="assessment-form" defaultValue={language}><option value="en">{t.english}</option><option value="hi">{t.hindi}</option><option value="pa">{t.punjabi}</option></select></Field></div>{selected&&<><div className="assessment-score"><div className={`big-score ${(successful?latestAssessment.risk_category:latestAssessment?'Unavailable':selected.risk.category).toLowerCase()}`}>{successful?latestAssessment.risk_score??'—':latestAssessment?'—':selected.risk.score??'—'}<small>/100</small></div><div>{successful?<RiskPill category={latestAssessment.risk_category} t={t}/>:!latestAssessment&&<RiskPill category={selected.risk.category} t={t}/>}<h3>{successful?t.engineAssessment:latestAssessment?pending?t.assessmentPending:latestAssessment.status==='failed'?t.assessmentFailed:t.assessmentUnavailable:t.villageIndicator}</h3><p>{statusText}</p></div><DataBadge type={successful?latestAssessment.data_type:selected.weather?.data_type} t={t}/></div>{successful&&advisory&&<div className="advisory-box"><div className="advisory-icon"><ShieldCheck size={20}/></div><div><b>{t.cropAdvisory}</b><p>{advisory}</p></div></div>}<div className="metric-grid"><Metric icon={Thermometer} label={t.minimumTemperature} value={fmt(displayedFacts.minTemp,' °C')}/><Metric icon={Droplets} label={t.relativeHumidity} value={fmt(displayedFacts.humidity,'%')}/><Metric icon={Wind} label={t.wind} value={fmt(displayedFacts.wind,' km/h')}/><Metric icon={Cloud} label={t.cloud} value={fmt(displayedFacts.cloud,'%')}/></div><form id="assessment-form" onSubmit={onSubmit}><button className="button primary full-button" type="submit" disabled={busy||loading}>{busy?<LoaderCircle className="spin" size={17}/>:<Activity size={17}/>} {t.requestAssessment}</button></form></>}</section><aside className="panel recent-assessment"><div className="panel-heading"><div><h3>{t.recentRequests}</h3><p>{t.assessmentQueue}</p></div><Activity size={18}/></div>{assessments.length?<div className="recent-list">{assessments.map(a=><div className="recent-row" key={a.id}><div className="recent-symbol"><Leaf size={16}/></div><div><b>{villages.find(v=>v.id===a.village_id)?.name}</b><small>{t[cropKey[a.crop]]||a.crop} · {a.growth_stage} · {dateTime(a.created_at,language)}</small>{a.advisories?.[language]&&<small>{a.advisories[language]}</small>}</div><span className="status-pending">{a.risk_category||a.status}</span></div>)}</div>:<div className="empty-state"><div className="empty-icon"><Activity size={20}/></div><b>{t.noAssessmentRequests}</b><p>{t.requestsShowHere}</p></div>}</aside></div></>
 }
 
 function Factor({text,value}) {return <div className="factor-row"><span className="factor-check"><Check size={13}/></span><span>{text}</span><b>{value}</b></div>}
 
-function VoicePage({language,t,onSubmit,busy,result}) {
+function VoicePage({language,farmers,assessments,villages,t,onSubmit,busy,result}) {
  const [choice,setChoice]=useState(language)
- return <><PageTitle eyebrow={t.navVoice.toUpperCase()} title={t.pageVoiceTitle} text={t.pageVoiceDesc} t={t}/><div className="voice-layout"><section className="panel voice-panel"><div className="voice-art"><div><Headphones size={30}/></div><span className="sound-wave"><i/><i/><i/><i/><i/></span></div><h2>{t.getAdvisory}</h2><p className="voice-subtitle">{t.voiceLimit}</p><form onSubmit={onSubmit}><Field label={t.advisoryLanguage}><div className="language-cards">{[['en',t.english],['hi',t.hindi],['pa',t.punjabi]].map(([id,label])=><label className={`language-card ${choice===id?'selected':''}`} key={id}><input type="radio" name="language" value={id} checked={choice===id} onChange={()=>setChoice(id)}/><span>{label}</span>{choice===id&&<Check size={15}/>}</label>)}</div></Field><Field label={t.advisoryText} hint={t.textLimit}><textarea name="text" required maxLength="1500" rows="5" placeholder={t.advisoryPlaceholder} defaultValue={t.advisorySample}/></Field><button className="button primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={17}/>:<Send size={16}/>} {t.sendVoice}</button></form>{result&&<div className="voice-result"><div className="result-heading"><Check size={16}/><b>{t.returnedText}</b><span className="data-chip sim">{t.textOnly}</span></div><p>{result.text}</p><small>{t.languageStatus}: {result.language==='hi'?t.hindi:result.language==='pa'?t.punjabi:t.english} / {t.status}: {result.status}</small><div className="audio-unavailable"><Headphones size={16}/>{t.noAudio}</div></div>}</section><aside className="voice-side"><div className="voice-side-icon"><Languages size={21}/></div><h3>{t.localLanguages}</h3><p>{t.voiceDescription}</p><div className="voice-language-list">{[['en',t.english],['hi',t.hindi],['pa',t.punjabi]].map(([id,label])=><div key={id}><span>{label}</span><code>{id}</code></div>)}</div><div className="notice compact-notice"><AlertTriangle size={17}/><span>{t.noSpeech}</span></div></aside></div></>
+ const [farmerId,setFarmerId]=useState('')
+ const [text,setText]=useState(t.advisorySample)
+ const farmerAssessments=assessments.filter(a=>a.farmer_id===farmerId&&a.status==='ok').sort((a,b)=>b.created_at.localeCompare(a.created_at))
+ const selectedAssessment=farmerAssessments[0]
+ function selectFarmer(id) {
+  setFarmerId(id)
+  const latest=assessments.filter(a=>a.farmer_id===id&&a.status==='ok').sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]
+  if(latest)setText(latest.advisories?.[choice]||'')
+  else if(selectedAssessment)setText('')
+ }
+ function selectLanguage(id) {
+  setChoice(id)
+  if(selectedAssessment)setText(selectedAssessment.advisories?.[id]||'')
+ }
+ const villageName=villages.find(v=>v.id===selectedAssessment?.village_id)?.name
+ return <><PageTitle eyebrow={t.navVoice.toUpperCase()} title={t.pageVoiceTitle} text={t.pageVoiceDesc} t={t}/><div className="voice-layout"><section className="panel voice-panel"><div className="voice-art"><div><Headphones size={30}/></div><span className="sound-wave"><i/><i/><i/><i/><i/></span></div><h2>{t.getAdvisory}</h2><p className="voice-subtitle">{t.voiceLimit}</p><form onSubmit={onSubmit}><Field label={t.farmerProfile}><select value={farmerId} onChange={e=>selectFarmer(e.target.value)}><option value="">{t.noFarmerLink}</option>{farmers.map(f=><option value={f.id} key={f.id}>{f.name}</option>)}</select></Field>{selectedAssessment&&<p className="voice-subtitle">{villageName} · {t[cropKey[selectedAssessment.crop]]||selectedAssessment.crop} · {selectedAssessment.growth_stage}</p>}<Field label={t.advisoryLanguage}><div className="language-cards">{[['en',t.english],['hi',t.hindi],['pa',t.punjabi]].map(([id,label])=><label className={`language-card ${choice===id?'selected':''}`} key={id}><input type="radio" name="language" value={id} checked={choice===id} onChange={()=>selectLanguage(id)}/><span>{label}</span>{choice===id&&<Check size={15}/>}</label>)}</div></Field><Field label={t.advisoryText} hint={t.textLimit}><textarea name="text" required maxLength="1500" rows="5" placeholder={t.advisoryPlaceholder} value={text} onChange={e=>setText(e.target.value)}/></Field><button className="button primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={17}/>:<Send size={16}/>} {t.sendVoice}</button></form>{result&&<div className="voice-result"><div className="result-heading"><Check size={16}/><b>{t.returnedText}</b><span className="data-chip sim">{t.textOnly}</span></div><p>{result.text}</p><small>{t.languageStatus}: {result.language==='hi'?t.hindi:result.language==='pa'?t.punjabi:t.english} / {t.status}: {result.status}</small>{result.audio_base64?<audio controls src={`data:${result.mime_type || 'audio/mpeg'};base64,${result.audio_base64}`}/>:<div className="audio-unavailable"><Headphones size={16}/>{result.status==='local_mode'?'Browser-generated speech (not Amazon Polly).':t.noAudio}</div>}</div>}</section><aside className="voice-side"><div className="voice-side-icon"><Languages size={21}/></div><h3>{t.localLanguages}</h3><p>{t.voiceDescription}</p><div className="voice-language-list">{[['en',t.english],['hi',t.hindi],['pa',t.punjabi]].map(([id,label])=><div key={id}><span>{label}</span><code>{id}</code></div>)}</div><div className="notice compact-notice"><AlertTriangle size={17}/><span>{t.noSpeech}</span></div></aside></div></>
 }
 
 

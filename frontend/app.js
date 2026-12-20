@@ -47,7 +47,9 @@ function showAssessment(a) {
   assessment=a;const box=$("assessment");box.className="";box.replaceChildren();
   box.append(node("span",a.simulated?"SIMULATED WEATHER":a.data_type+" · "+a.weather_source,"tag "+(a.simulated?"sim":"")));
   box.append(node("h3",a.risk_score==null?"Score unavailable":a.risk_score+" / 100 · "+a.risk_category));
-  box.append(node("p","Village score: "+(a.result.village_risk.score??"Unavailable")+" · "+a.crop+" · "+a.growth_stage,"muted"));
+  const villageScore = a.result?.village_risk?.score;
+  box.append(node("p","Village score: "+(villageScore??"Unavailable")+" · Personalized crop score: "+(a.risk_score??"Unavailable")+" · "+a.crop+" · "+a.growth_stage,"muted"));
+  box.append(node("p","Record: "+(a.observation_or_forecast||"forecast")+" · Source: "+a.weather_source+" · Retrieved "+a.weather_retrieved_at+(a.simulated?" · simulated data, not a live forecast":""),"muted"));
   if(a.result.demo_notice)box.append(node("p",a.result.demo_notice,"notice"));
   $("advisory").hidden=a.status!=="ok";if(a.status==="ok")advisory($("language").value);
   $("smsStatus").textContent="";
@@ -105,7 +107,8 @@ $("feedback").onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
   $("feedbackStatus").textContent="Feedback saved.";
 });};
 (async()=>{try{
-  const [config,opts]=await Promise.all([api("/api/config"),api("/api/options")]);villages=config.villages;
+  const [config,opts,status]=await Promise.all([api("/api/config"),api("/api/options"),api("/api/status")]);villages=config.villages;
+  $("modeStatus").textContent = "Weather " + status.weather_mode + " · Storage " + status.storage + " · Polly " + status.polly + " · SMS " + status.sns;
   options("village",villages.map(v=>[v.id,v.name]));options("crop",config.crops.map(c=>[c,c]));
   options("stage",opts.growth_stages.map(s=>[s,s.replaceAll("_"," ")]));
   options("language",opts.languages.map(c=>[c,langNames[c]]));coords();await history();

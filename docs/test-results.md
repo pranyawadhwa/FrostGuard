@@ -1,13 +1,14 @@
 # Verification results
 
-## Current integration verification
+## Current integration verification (20 Dec 2026)
 
-- Python unittest suite with live weather mode selected — 52 passed.
-- Python unittest suite with simulated mode selected — 52 passed. Forecast tests select live mode with mocked responses.
-- Node dashboard logic tests — 4 passed using a simulated DOM.
-- The Starlette test client emitted a deprecation warning. Tests completed successfully.
-- Live Open-Meteo was attempted for 035749, 035740 and 035734. Each returned labelled simulated fallback with 24 hourly records. Live forecasts remain unverified in this environment.
-- The local server started, but browser access timed out. Visual layout, console errors and mobile interaction remain unverified.
+- Baseline Python suite: 52 tests ran; 4 errors in journey and notification tests because `/api/alerts` called `get_alerts()` without importing it in `backend/main.py`.
+- After fixing the import, Python suite: 52 passed in default mode and 52 passed with local simulated weather and AWS disabled.
+- Node dashboard tests: 4 passed.
+- Vite production build: passed.
+- `git diff --check`: passed.
+- The in-process FastAPI tests cover health/configuration, all three configured villages, registration, assessment persistence, multilingual advisory, alert retrieval, feedback, voice responses, and simulated weather behavior.
+- Uvicorn logged successful application startup, but direct HTTP health/docs checks from this execution environment timed out. The standalone browser journey and visual interactions could not be verified here.
 - AWS adapters were tested with fakes. No AWS deployment, live service calls or SMS delivery tests were performed.
 
 ## Historical verification records

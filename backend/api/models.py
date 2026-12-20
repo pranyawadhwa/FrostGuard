@@ -42,6 +42,7 @@ class Assessment(AssessmentCreate):
     status: str
     weather_source: str
     data_type: str
+    observation_or_forecast: Literal["forecast", "observation"]
     weather_retrieved_at: str
     weather: Weather | None = None
     simulated: bool
@@ -64,6 +65,7 @@ class Alert(BaseModel):
     farmer_id: str | None = None
     simulated: bool
     data_type: str
+    observation_or_forecast: Literal["forecast", "observation"] = "forecast"
     weather_source: str
     weather_retrieved_at: str
     risk_score: int | None

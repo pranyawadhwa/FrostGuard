@@ -1,24 +1,35 @@
+import os
 from datetime import datetime, timezone
 from uuid import uuid4
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from backend.integration import create_assessment, notification_key
 from backend.frost_engine import supported_growth_stages, supported_languages
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
 
 from backend.config import CONFIG, VILLAGES
 from backend.weather.archive import fetch_and_store
 from backend.api.weather_models import Weather, WeatherBatch
-from backend.storage.repository import (store, create_farmer as store_farmer, get_farmer,
-    list_farmers, save_assessment, get_alerts, save_feedback)
+from backend.storage import repository
+from backend.storage.repository import (create_farmer as store_farmer, get_farmer,
+    list_farmers, get_alerts, save_feedback)
 from backend.notifications.polly_service import synthesize_advisory
 from backend.notifications.sns_service import publish_frost_sms
 from backend.api.models import (FarmerCreate, Farmer, AssessmentCreate, Assessment,
     Alert, VoiceRequest, VoiceResponse, SmsRequest, SmsResponse, FeedbackCreate, Feedback)
 
 app = FastAPI(title="FrostGuard Bathinda Pilot", version="1.0.0")
+_origins = os.getenv("FROSTGUARD_CORS_ORIGINS", "*").strip()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"] if _origins == "*" else [item.strip() for item in _origins.split(",") if item.strip()],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 
 def stamp():
@@ -35,13 +46,37 @@ def require_village(village_id):
 
 
 def save(kind, model):
-    store.put(kind, model.model_dump(mode="json"))
+    repository.store.put(kind, model.model_dump(mode="json"))
     return model
 
 
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "frostguard"}
+
+
+@app.get("/api/status")
+def integration_status():
+    """Report configuration only. This does not prove that an AWS call succeeded."""
+    aws = os.getenv("FROSTGUARD_AWS_MODE", "local").lower() == "aws"
+    table = os.getenv("FROSTGUARD_TABLE", "").strip()
+    sms = os.getenv("FROSTGUARD_SMS_ENABLED", "false").lower() == "true"
+    return {
+        "weather_mode": os.getenv("FROSTGUARD_WEATHER_MODE", "live"),
+        "storage": "dynamodb" if table else "memory",
+        "table_configured": bool(table),
+        "aws_mode": aws,
+        "polly": "aws" if aws else "local_demo",
+        "sns": "enabled" if aws and sms else "disabled",
+        "sms_enabled": sms,
+        "verified_live_aws": False,
+        "detail": "Configuration snapshot only. A successful AWS call is reported on the response that made that call.",
+    }
+
+
+@app.get("/")
+def dashboard():
+    return FileResponse(FRONTEND / "dashboard.html")
 
 
 @app.get("/api/config")
@@ -112,7 +147,7 @@ def assessment(body: AssessmentCreate):
 
 @app.get("/api/assessments", response_model=list[Assessment])
 def assessments():
-    return sorted(store.list("assessment"), key=lambda item: item["created_at"], reverse=True)
+    return sorted(repository.store.list("assessment"), key=lambda item: item["created_at"], reverse=True)
 
 
 @app.get("/api/alerts", response_model=list[Alert])
@@ -127,7 +162,7 @@ def voice(body: VoiceRequest):
 
 @app.post("/api/alerts/{alert_id}/sms", response_model=SmsResponse, status_code=202)
 def sms(alert_id: str, body: SmsRequest):
-    alert = store.get("alert", alert_id)
+    alert = repository.store.get("alert", alert_id)
     if not alert:
         raise HTTPException(404, "Unknown alert")
     farmer = get_farmer(body.farmer_id)
@@ -140,8 +175,8 @@ def sms(alert_id: str, body: SmsRequest):
     key = notification_key(alert, farmer)
     pending = {"id": key, "alert_id": alert_id, "farmer_id": body.farmer_id,
                "status": "pending", "created_at": stamp()}
-    if not store.claim("sms_notification", pending):
-        previous = store.get("sms_notification", key)
+    if not repository.store.claim("sms_notification", pending):
+        previous = repository.store.get("sms_notification", key)
         return SmsResponse(**{**previous, "status": "duplicate",
                               "detail": "A notification for this forecast date was already attempted."})
     if alert["simulated"]:
@@ -150,7 +185,7 @@ def sms(alert_id: str, body: SmsRequest):
     else:
         published = publish_frost_sms(farmer["phone"], alert["message"])
     result = {**pending, **published}
-    store.put("sms_notification", result)
+    repository.store.put("sms_notification", result)
     return SmsResponse(**result)
 
 
@@ -163,4 +198,4 @@ def feedback(body: FeedbackCreate):
     return record
 
 
-app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")
+app.mount("/", StaticFiles(directory=FRONTEND), name="frontend")

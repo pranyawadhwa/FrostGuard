@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#10323f"/>
+  <meta name="description" content="FrostGuard Bathinda farmer frost advisory dashboard"/>
+  <title>FrostGuard | Bathinda Pilot</title>
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="icon" href="/favicon.svg"/>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">❄</span><span>FrostGuard<small>Bathinda, Punjab pilot</small></span></div>
+    <span class="badge" id="modeStatus">Checking configuration…</span>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow">THREE VILLAGES · WHEAT, MUSTARD, POTATO</div>
+      <h1>Frost advisory for your field</h1>
+      <p>Register a farmer, retrieve weather for a configured village, then calculate a prototype frost score and advisory. Simulated weather is labelled and is not a live forecast.</p>
+      <p class="notice">Scores and advisories are an illustrative prototype. They are not an operational farm recommendation.</p>
+    </section>
+    <p id="error" role="alert"></p>
+    <div class="layout">
+      <section class="card">
+        <h2>Farmer</h2>
+        <form id="profile">
+          <label>Name<input id="name" required maxlength="100" autocomplete="name" placeholder="Demo farmer"/></label>
+          <div class="pair">
+            <label>Village<select id="village" required></select></label>
+            <label>Crop<select id="crop" required></select></label>
+          </div>
+          <p class="muted" id="coordinates"></p>
+          <div class="pair">
+            <label>Growth stage<select id="stage" required></select></label>
+            <label>Advisory language<select id="language" required></select></label>
+          </div>
+          <label>Mobile for SMS<input id="phone" type="tel" maxlength="20" placeholder="+919876543210"/></label>
+          <label class="check"><input id="consent" type="checkbox"/> I agree to an SMS attempt when AWS SMS is enabled</label>
+          <button type="submit">Register farmer</button>
+          <p class="muted" id="profileStatus"></p>
+        </form>
+        <div class="actions">
+          <button type="button" id="weatherBtn" class="secondary">Retrieve weather</button>
+          <button type="button" id="assessBtn">Calculate frost risk</button>
+        </div>
+      </section>
+      <section>
+        <div class="card">
+          <h2>Weather</h2>
+          <div id="weather" class="empty">Retrieve weather for this village.</div>
+        </div>
+        <div class="card" style="margin-top:20px">
+          <h2>Assessment</h2>
+          <div id="assessment" class="empty">Calculate a new assessment.</div>
+          <div id="advisory" hidden>
+            <div class="tabs" id="tabs"></div>
+            <p id="message"></p>
+            <div class="actions">
+              <button type="button" id="voiceBtn">Request Polly audio</button>
+              <button type="button" id="demoVoice" class="secondary">Browser voice (not Polly)</button>
+              <button type="button" id="smsBtn" class="secondary">Test SMS status</button>
+            </div>
+            <p class="muted" id="voiceStatus"></p>
+            <audio id="audio" controls hidden></audio>
+            <p class="muted" id="smsStatus"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="card history">
+      <div class="actions" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Alert history</h2>
+        <button type="button" id="historyBtn" class="secondary">Refresh alerts</button>
+      </div>
+      <div id="history" class="empty">No alerts yet.</div>
+    </section>
+    <section class="card" style="margin-top:20px">
+      <h2>Feedback</h2>
+      <form id="feedback">
+        <label>Rating
+          <select id="rating" required>
+            <option value="5">5 — very helpful</option>
+            <option value="4">4</option>
+            <option value="3">3</option>
+            <option value="2">2</option>
+            <option value="1">1 — needs work</option>
+          </select>
+        </label>
+        <label>Comment<textarea id="comment" maxlength="1000" rows="3" placeholder="Optional"></textarea></label>
+        <button type="submit">Submit feedback</button>
+        <p class="muted" id="feedbackStatus"></p>
+      </form>
+    </section>
+  </main>
+  <footer>FrostGuard Bathinda pilot · village coordinates come from the central configuration · prototype only</footer>
+  <script src="/app.js"></script>
+</body>
+</html>

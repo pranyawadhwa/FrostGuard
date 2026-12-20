@@ -8,13 +8,16 @@ The source of truth for villages, coordinates, crops and languages is [the centr
 
 ## Windows quick start
 
-Install Python 3.12 from python.org and open PowerShell in the repository folder. Run these commands one at a time.
+Install Python 3.12 and Node.js, then open PowerShell in the repository folder. Run these commands one at a time.
 
 ~~~powershell
 python --version
+node --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+cd frontend
+npm install
+cd ..
 ~~~
 
 Run tests with the default live-weather setting and local storage. Weather tests use controlled responses and do not need a live forecast.
@@ -33,23 +36,24 @@ If Node.js is installed, run the dashboard logic tests too.
 node --test tests/frontend.test.cjs
 ~~~
 
-Start the local application with Open-Meteo forecasts:
-
-~~~powershell
-$env:FROSTGUARD_WEATHER_MODE = "live"
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
-~~~
-
-For a deterministic local demo with synthetic weather, stop the server and run:
+Start the backend in the first PowerShell window. This example uses deterministic simulated weather and needs no AWS credentials:
 
 ~~~powershell
 $env:FROSTGUARD_WEATHER_MODE = "simulated"
 $env:FROSTGUARD_AWS_MODE = "local"
 $env:FROSTGUARD_TABLE = ""
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+$env:FROSTGUARD_SMS_ENABLED = "false"
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ~~~
 
-Open http://127.0.0.1:8000 in a browser. Register a demo farmer, choose the village, crop and stage, retrieve weather, and calculate an assessment. Switch advisory languages, inspect history and submit feedback. The API documentation is at http://127.0.0.1:8000/docs.
+In a second PowerShell window, start the Vite dashboard:
+
+~~~powershell
+cd frontend
+npm run dev -- --host 127.0.0.1
+~~~
+
+Open the Vite URL shown in that window (normally http://127.0.0.1:5173). The API documentation is at http://127.0.0.1:8000/docs. The Vite proxy forwards `/api` requests to the backend. Register a demo farmer, choose the village, crop and stage, retrieve weather, and calculate an assessment. Switch advisory languages, inspect history and submit feedback. The API documentation is at http://127.0.0.1:8000/docs.
 
 Press Ctrl+C to stop. To request Open-Meteo forecasts, set FROSTGUARD_WEATHER_MODE to "live" before starting the server. The service returns clearly labelled simulated data if the live request fails. Local records are held in memory and disappear when the process stops. Use fictional farmer details for demos.
 
@@ -67,7 +71,7 @@ Calculating an assessment displays the weather snapshot used for its score. Retr
 
 ## Audio and SMS
 
-The local voice endpoint reports that Polly is unavailable in local mode. The browser demo voice uses an installed browser or operating-system voice when available. It produces no MP3. Polly support in this project covers English and Hindi. Punjabi returns an explicit unsupported status.
+The local voice endpoint reports that Polly is unavailable in local mode. The frontend uses browser-native speech when available and labels it as browser-generated. It produces no MP3. Polly support in this project covers English and Hindi. Punjabi returns an explicit unsupported status.
 
 SMS requires an opted-in farmer with an E.164 phone number and an explicit request. Simulated assessments cannot trigger SMS. The application records one attempt per farmer, village, crop, stage, language and local retrieval date. A duplicate request returns a duplicate status. SNS acceptance does not confirm handset delivery.
 

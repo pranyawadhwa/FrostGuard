@@ -32,6 +32,7 @@ def create_assessment(village_id, crop, growth_stage, language, farmer_id=None, 
         **identifier(), "village_id": village_id, "crop": crop, "growth_stage": growth_stage,
         "language": language, "farmer_id": farmer_id, "status": result["status"],
         "weather_source": weather["provider"], "data_type": weather["data_type"],
+        "observation_or_forecast": "forecast",
         "weather_retrieved_at": weather["retrieved_at"], "simulated": weather["data_type"] == "simulated",
         "weather": weather,
         "risk_score": (result.get("crop_risk") or {}).get("personalized_score"),
@@ -45,7 +46,8 @@ def create_assessment(village_id, crop, growth_stage, language, farmer_id=None, 
                 **identifier(), "assessment_id": record["id"], "village_id": village_id,
                 "crop": crop, "growth_stage": growth_stage, "language": code, "message": message,
                 "farmer_id": farmer_id, "simulated": record["simulated"],
-                "data_type": record["data_type"], "weather_source": record["weather_source"],
+                "data_type": record["data_type"], "observation_or_forecast": "forecast",
+                "weather_source": record["weather_source"],
                 "weather_retrieved_at": record["weather_retrieved_at"],
                 "risk_score": record["risk_score"], "risk_category": record["risk_category"],
             })
@@ -70,7 +72,8 @@ def scheduled_assessments():
             weather_by_village[village_id] = weather
             risk = calculate_village_risk(weather)
             record = {**identifier(), "village_id": village_id, "weather_source": weather["provider"],
-                      "data_type": weather["data_type"], "weather_retrieved_at": weather["retrieved_at"],
+                      "data_type": weather["data_type"], "observation_or_forecast": "forecast",
+                      "weather_retrieved_at": weather["retrieved_at"],
                       "simulated": weather["data_type"] == "simulated", "risk": risk}
             repository.store.put("village_assessment", record)
             village_results.append({"village_id": village_id, "status": risk["status"]})
